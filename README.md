@@ -12,8 +12,6 @@ AI coding agents add code far more readily than they delete it. Each session sta
 
 serpette is a set of skills that runs on a schedule (every weekday in the GitHub Actions template) and works the other way: it finds bloat, proves it, plans the removal, does it in small safe steps, and checks the result with an agent that did not do the work.
 
-> Status: early. The pipeline runs end to end on a test repo (see `evals/RESULTS.md`); it has not been run on a production codebase yet.
-
 ## How it works
 
 ```
