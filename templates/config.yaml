@@ -1,9 +1,9 @@
 # serpette settings. The setup in the serpette-settings skill writes this file for you; a copy edited by hand works too.
 # A run starts only when this file names `profile` and `platform` itself.
 
-# Who runs serpette here, in one word, and where findings go. Uncomment one of each: a run refuses to start until you do.
-# Who runs serpette here. It supplies vision and action below unless you write them yourself.
-#   repo  the whole repository; full changes, owners asked to review (a refactoring group, or a small repository you own)
+# Who runs serpette here, in one word; it supplies vision and action below unless you write them yourself.
+# Uncomment one profile and one platform: a run refuses to start until both are set.
+#   repo  the whole repository; full changes, owners listed on pull requests (a refactoring group, or a small repository you own)
 #   team  your team's area (set scope or owner, and scope_name) and what shares knowledge with it; changes only in the area
 #   mine  what you touched lately and its neighbours; script-proven removals in your files only
 # profile: repo

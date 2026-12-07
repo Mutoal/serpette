@@ -92,6 +92,10 @@ What must not vary: traps intact, tests passing, no production lines added. What
 
 `python evals/test_setup.py` checks that no run starts without settings: the budget step and the run plan stop with exit code 3 and name what is missing when the file has no `profile` or `platform` line of its own, `solo` is refused with its new name, `repo` reads and may change every file even with an ownership file, a team area reads the files that share knowledge with it and changes only the area, and `settings.py init` writes a file every script accepts, never replaces one and refuses answers that cannot work.
 
+`python evals/test_paths.py` fails when a skill names a script or reference path that is not inside a skill folder, since tools that install skills copy only those folders.
+
+`python evals/test_manifests.py` fails when the three manifests (`.claude-plugin/plugin.json`, `plugin.json`, `package.json`) give a different name, version or description.
+
 `python evals/test_template.py` fails when a workflow template names a script it cannot reach, or lacks what its job depends on.
 
 ## Day two

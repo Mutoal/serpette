@@ -1,0 +1,35 @@
+# Changelog
+
+## 0.2.0
+
+### Upgrading from 0.1.0
+
+A run now stops before it costs anything until `.serpette/config.yaml` names a `profile` and a `platform` itself. Ask your agent to set serpette up (the `serpette-settings` skill): it asks a few questions and writes the file. If you already have a file, add the two lines, for example:
+
+```yaml
+profile: repo      # the whole repository, full changes: what 0.1.0 did
+platform: github   # or local
+```
+
+Commit the file: a scheduled run in GitHub Actions stops at the budget step without it.
+
+### Added
+
+- **Setup before the first run.** The settings skill looks at the repository and asks who runs serpette, where findings go and whether to propose changes or only report, each with a recommended answer, then writes the file through a script.
+- **Profiles.** `repo` (recommended: the whole repository, full changes), `team` (one area and the files that share knowledge with it; changes only in the area) and `mine` (your own recent work; script-proven removals only).
+- **Vision, action and reach.** Where a run reads, what it may do (`report`, `safe`, `full`) and where it may change code, each decided by a script. `scope.py check` fails a branch that changes a file outside the reach, and the implementer and verifier both run it.
+- **Owners.** Owners from `CODEOWNERS` are listed on findings and pull requests, without notifying anyone. With `owner` set, a run never changes another team's file.
+- **Several teams on one repository.** With `scope_name`, each team keeps its own run state, ledger and questions, and its issues carry `serpette:scope/<name>`. Files held by anyone's open pull request are not started on.
+- **A settings skill.** Show and change any setting through a script that refuses values the run could not use. `max_deep_dives: all` lifts the cap on investigations; `models.all` sets one model for every phase.
+- **Day two on GitHub.** Run state is kept on a `serpette-state` branch, with a page a person can read, so a run from a fresh checkout carries on. Merged pull requests close their findings; pull requests closed without merging are left to the person who closed them. Lines from serpette's own merges do not trigger the next run. Answers ticked or commented on the questions issue are picked up.
+- **One issue per finding.** The spec and its numbered steps are one comment on the finding's issue, and commits name their step. `templates/serpette-close.yml` closes the issue when its pull request is merged.
+
+### Changed
+
+- `solo` is now called `repo`, and is refused with the new name. Report-only is `action: report` on any profile.
+- The reading pass keeps to the run's vision.
+- serpette's working files under `.serpette/` are kept out of commits and out of the change count; only `config.yaml` is meant to be committed.
+
+## 0.1.0
+
+First release: the pipeline from scan to docs-sync, the fast lane, the local tracker and the GitHub platform, installable as a Claude Code plugin, with the skills CLI, or from npm as `@mutoal/serpette`.

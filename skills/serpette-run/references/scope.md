@@ -24,7 +24,7 @@ A neighbour is a file that changes together with a touched file or a file of the
 
 ## Reach: where code may change
 
-A rule, not a setting. With `touched`: the files the person committed to, never the neighbours and never a file whose work is still uncommitted. With `area`: the area, never its neighbours. With `all`: every file; owners in the ownership file are asked to review, and do not limit what the run may change. When `owner` is set and the repository has an ownership file (`CODEOWNERS`), any file that file gives to someone else is taken out. A file the run adds is in reach where it would have been had it existed, and a lock file goes with the manifest beside it.
+A rule, not a setting. With `touched`: the files the person committed to, never the neighbours and never a file whose work is still uncommitted. With `area`: the area, never its neighbours. With `all`: every file; owners in the ownership file are listed on findings and pull requests, and do not limit what the run may change. When `owner` is set and the repository has an ownership file (`CODEOWNERS`), any file that file gives to someone else is taken out. A file the run adds is in reach where it would have been had it existed, and a lock file goes with the manifest beside it.
 
 - The fast lane holds an item outside the reach.
 - The ranking marks each candidate `inside`, `crosses` or `outside`, with the owners of the outside files.
@@ -41,7 +41,7 @@ A profile supplies `vision` and `action`; a line in the config for either wins o
 | `team` | `area` | `full` | A team that cleans its own area |
 | `mine` | `touched` | `safe` | A developer trying serpette on their own work |
 
-Large clean-ups are done from a bird's-eye view: copies of one rule sit in several teams' code, and dead code sits in code nobody touches. So the whole repository is the recommended scope, and owners are asked, not obeyed. A report without changes is `action: report` on any profile. `solo`, an earlier name for `repo`, is refused with the new name.
+Large clean-ups are done from a bird's-eye view: copies of one rule sit in several teams' code, and dead code sits in code nobody touches. So the whole repository is the recommended scope, and owners are informed, not obeyed. A report without changes is `action: report` on any profile. `solo`, an earlier name for `repo`, is refused with the new name.
 
 Under `mine` the fast lane removes little: it only takes code unchanged for `dead_code_min_age_days`, and touched means changed lately. Most of what `mine` gives is the report.
 
