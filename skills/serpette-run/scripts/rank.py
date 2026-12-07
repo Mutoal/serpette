@@ -42,7 +42,7 @@ import re
 import sys
 from pathlib import Path
 
-from serpette_config import load_config
+from serpette_config import load_config, slots
 
 STATE = Path(".serpette")
 SIGNALS = STATE / "signals.json"
@@ -109,7 +109,8 @@ def write_ranking():
 def check(path):
     """Triage's decisions: a list of {"rank", "decision": "investigate" or "skip", "reason", "as", "note"}."""
     ranking = json.loads(RANKING.read_text())
-    cap = load_config()["max_deep_dives"]
+    limit = load_config()["max_deep_dives"]
+    cap = slots(limit)
     decisions = {d.get("rank"): d for d in json.loads(Path(path).read_text())}
     problems, investigated = [], []
     for c in ranking:
@@ -118,7 +119,7 @@ def check(path):
         d = decisions.get(c["rank"])
         if d is None:
             problems.append(f"rank {c['rank']} ({c['name'][:50]}) has no decision; decide every candidate in order "
-                            f"until {cap} are investigated")
+                            f"until {limit} are investigated")
             break
         if d.get("decision") == "investigate":
             investigated.append(c["rank"])
@@ -129,7 +130,7 @@ def check(path):
     last = investigated[-1] if investigated else 0
     late = sorted(r for r, d in decisions.items() if d.get("decision") == "investigate" and r not in investigated)
     if late:
-        problems.append(f"ranks {late} are marked investigate beyond the cap of {cap} or out of order")
+        problems.append(f"ranks {late} are marked investigate beyond the cap of {limit} or out of order")
     if problems:
         sys.exit("triage decisions refused:\n  " + "\n  ".join(problems))
     print(json.dumps({"investigate": investigated,

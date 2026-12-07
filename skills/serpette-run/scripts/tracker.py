@@ -27,6 +27,15 @@ from pathlib import Path
 
 STATE = Path(".serpette")
 PARENT = re.compile(r"\A\s*Part of #(\d+)")
+STAGE_LABELS = ["serpette:verified", "serpette:in-progress", "serpette:specified", "serpette:planned",
+                "serpette:confirmed", "serpette:hypothesis"]
+
+
+def step_of(issue):
+    """The issue it is a step of, or "". Steps are a list inside the finding's issue; earlier versions
+    opened an issue for each, with a parent and no stage label, and those still close with their parent.
+    A child that has a stage is a finding split off from another, and goes its own way."""
+    return "" if set(issue.get("labels", [])) & set(STAGE_LABELS) else issue.get("parent", "")
 CLOSES = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)")
 
 
@@ -167,8 +176,8 @@ def said(item):
 
 class GitHub:
     """Issues are those carrying a serpette: label. A pull is a pull request from a `serpette/` branch,
-    and belongs to the issue its body closes. A sub-issue starts its body with `Part of #N`, and a Mikado
-    step with no stage of its own is labelled `serpette:step` so that it is found at all."""
+    and belongs to the issue its body closes. A finding split off from another starts its body with
+    `Part of #N`."""
 
     def __init__(self):
         self.problems, self._issues, self._pulls, self._detail = [], None, None, {}
@@ -196,7 +205,7 @@ class GitHub:
         rows = json.loads(gh("pr", "list", "--state", "all", "--limit", "1000", "--json",
                              "number,headRefName,baseRefName,state,body,closingIssuesReferences,mergeCommit,"
                              "additions,deletions"))
-        still_open = {i[key] for i in self.issues() if i["state"] == "open" for key in ("id", "parent")}
+        still_open = {number for i in self.issues() if i["state"] == "open" for number in (i["id"], step_of(i))}
         base = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         pulls = []
         for row in sorted(rows, key=lambda r: r["number"]):

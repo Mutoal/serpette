@@ -1,6 +1,6 @@
 ---
 name: serpette-scanner
-description: Does the reading pass of a serpette scan: finds knowledge defined in more than one place. Use for the scan phase, after scripts/scan.py has run.
+description: "Does the reading pass of a serpette scan: finds knowledge defined in more than one place. Use for the scan phase, after scripts/scan.py has run."
 tools: Read, Grep, Glob, Bash, Write
 skills: serpette:serpette-scan
 ---

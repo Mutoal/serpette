@@ -1,0 +1,39 @@
+# Optional GitHub Actions workflow. Copy to .github/workflows/serpette-close.yml on the branch serpette works on.
+# When a person merges or closes a serpette/ pull request, it runs the script every serpette run starts with,
+# so the finding's issue is closed at once instead of at the next run. No model is called and nothing is paid.
+# You do not need it when serpette works on the default branch and you only want merged findings closed:
+# GitHub does that itself from the `Closes #N` line.
+name: serpette-close
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+env:
+  GH_TOKEN: ${{ github.token }} # the script reads issues and pull requests with the gh CLI
+  SERPETTE_REF: main # a branch, a tag or a full commit id. Keep it the same as in serpette.yml
+
+jobs:
+  close:
+    if: startsWith(github.head_ref, 'serpette/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }} # the script sorts the tracker as seen from the base branch
+          fetch-depth: 0
+
+      - name: Get the serpette scripts
+        run: |
+          git init --quiet "$RUNNER_TEMP/serpette"
+          git -C "$RUNNER_TEMP/serpette" fetch --quiet --depth 1 https://github.com/Mutoal/serpette.git "$SERPETTE_REF"
+          git -C "$RUNNER_TEMP/serpette" checkout --quiet FETCH_HEAD
+          echo "SERPETTE_SCRIPTS=$RUNNER_TEMP/serpette/skills/serpette-run/scripts" >> "$GITHUB_ENV"
+
+      - name: Close what was merged, list the rest (no model call)
+        run: python3 "$SERPETTE_SCRIPTS/backlog.py"

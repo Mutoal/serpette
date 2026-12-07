@@ -1,4 +1,5 @@
-# Copy to .serpette/config.yaml in your repository.
+# Copy to .serpette/config.yaml in your repository, or ask your agent to change a serpette setting
+# (the serpette-settings skill), which writes only the lines that differ from the defaults.
 
 # Lines changed since the last run below which the run is skipped and carried over.
 change_threshold_lines: 200
@@ -6,7 +7,8 @@ change_threshold_lines: 200
 # Force a full run after this many days.
 full_run_every_days: 30
 
-# Maximum hypotheses that go on to investigation in one run.
+# Maximum hypotheses that go on to investigation in one run. `all` investigates every candidate, and costs accordingly;
+# max_open_pulls below still stops new work.
 max_deep_dives: 3
 
 # Quiet days (changes under the threshold): how many earlier findings to work on from the ledger.
@@ -40,6 +42,7 @@ fast_lane_max_lines: 300
 fast_lane_keep: []
 
 # Model per phase. scripts/run_plan.py resolves these; agent files do not set a model.
+# `all: <model>` under models sets every phase that has no line of its own. The measured results are for these defaults.
 # scan stays on sonnet: on the test repo haiku named every planted problem (16 of 16 runs, about $0.04 against $0.31) but mislabelled a drift in 3 runs and cited missing lines in 4; sonnet did neither in 6. See evals/RESULTS.md.
 models:
   scan: sonnet

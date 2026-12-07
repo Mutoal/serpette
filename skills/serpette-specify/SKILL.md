@@ -1,6 +1,6 @@
 ---
 name: serpette-specify
-description: Writes the spec and locked acceptance criteria for a planned bloat removal and breaks it into an issue with sub-issues. Use in a serpette run after planning, or when someone wants a refactor turned into well-scoped tickets.
+description: Writes the spec and locked acceptance criteria for a planned bloat removal and breaks it into numbered steps inside the finding's issue. Use in a serpette run after planning, or when someone wants a refactor turned into well-scoped tickets.
 ---
 
 # serpette-specify
@@ -17,15 +17,15 @@ Fix the target before anyone starts building. Whoever implements must not be abl
 
 ## Traceability
 
-Each acceptance criterion names the evidence it comes from (the signal and the confirmed hypothesis). Each sub-issue names the criterion it serves. Later, every commit names its sub-issue. This chain is what lets the verifier tell a planned change from scope creep, and lets a future session find out why a change was made.
+Each acceptance criterion names the evidence it comes from (the signal and the confirmed hypothesis). Each step names the criterion it serves. Later, every commit names its step. This chain is what lets the verifier tell a planned change from scope creep, and lets a future session find out why a change was made.
 
 ## Tickets
 
-Create the parent issue and one sub-issue per Mikado step (see `../serpette-run/references/platforms/` for the commands). Label the parent `serpette:specified`. Write each sub-issue exactly as the platform file says (on GitHub, a first line and a label): later runs find a step by those and by nothing else, so a step written another way is never closed.
+The finding keeps the one issue it already has. Add the spec to it as a single comment that starts with the line `## Spec` and ends with a section `### Steps`: one numbered line per Mikado step, leaves first, written `S1. <what changes> (criterion <n>)`. Then label the issue `serpette:specified` (see `../serpette-run/references/platforms/` for the commands). Open no issue per step: a finding with eleven steps once left twelve issues for a person to read and close, and the steps are only ever worked together, on one branch.
 
 ## Fast-lane groups
 
-When you are given a fast-lane issue body file instead of a planned issue, `../serpette-run/scripts/fast_lane.py` has already written the spec, and its acceptance criteria are a check the same script runs. Open one issue with the file's first line as the title and the rest as the body, unchanged, labelled `serpette:fast-lane` and `serpette:specified`. Write no sub-issues and no tests, and add or remove no item: the list was decided by rules, and a list that a model can adjust is no longer the same from run to run. Report the issue number.
+When you are given a fast-lane issue body file instead of a planned issue, `../serpette-run/scripts/fast_lane.py` has already written the spec, and its acceptance criteria are a check the same script runs. Open one issue with the file's first line as the title and the rest as the body, unchanged, labelled `serpette:fast-lane` and `serpette:specified`. Write no steps and no tests, and add or remove no item: the list was decided by rules, and a list that a model can adjust is no longer the same from run to run. Report the issue number.
 
 ## Locking
 

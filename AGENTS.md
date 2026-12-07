@@ -19,6 +19,7 @@ To run a maintenance pass on a repository, read and follow `skills/serpette-run/
 | serpette-execute | skills/serpette-execute/SKILL.md | Implement in small reversible steps |
 | serpette-verify | skills/serpette-verify/SKILL.md | Independently check the goal was met |
 | serpette-docs-sync | skills/serpette-docs-sync/SKILL.md | Keep docs and names consistent with code |
+| serpette-settings | skills/serpette-settings/SKILL.md | See and change how serpette runs here (not a phase of a run) |
 
 Shared material lives inside the orchestrator skill: `skills/serpette-run/references/` (vocabulary, domain lenses, platform commands) and `skills/serpette-run/scripts/` (deterministic checks).
 

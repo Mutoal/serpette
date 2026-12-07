@@ -9,7 +9,7 @@ Everything lives under `.serpette/` in the target repo. Keep that folder out of 
 | List findings | `python scripts/backlog.py` (in the `serpette-run` skill's folder): the tracker sorted into blocked, waiting for a person, waiting for a merge, part-way, rejected and queued |
 | Ledger issue | The one issue file with `labels: [serpette:ledger]`, kept for the life of the repository, with `## Queue`, `## Held` and `## Rejected` sections |
 | Open issue | Write `.serpette/issues/<NNN>-<slug>.md`, numbered from 001 |
-| Create sub-issue | A new issue file with `parent: <NNN>` |
+| Split a finding | A new issue file with `parent: <NNN>` and a stage label of its own. Steps of a spec are never issue files |
 | Comment | Append under `## Comments` with a `### <phase>, <date>` heading |
 | Change label | Edit the `labels` line |
 | Close | Set `state: closed` and say why in a comment |
@@ -51,7 +51,7 @@ status: open
 What changed, step by step, with the commit for each step.
 ```
 
-Pull `status` is `open` until a person merges the branch; `backlog.py` then sets it to `merged` and closes the issue and its sub-issues. An ordinary merge and a squash merge are both recognised.
+Pull `status` is `open` until a person merges the branch; `backlog.py` then sets it to `merged` and closes the issue. An ordinary merge and a squash merge are both recognised.
 
 Never merge a `serpette/` branch and never delete one. Return to the base branch when a phase finishes, so the next phase starts from a known place. A person reviews the branches and merges what they want.
 

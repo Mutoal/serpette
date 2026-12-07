@@ -2,7 +2,11 @@
 
 Reads the small subset of YAML the config uses (top-level `key: value`, one nested
 block, inline lists) so the scripts need nothing installed.
+
+`max_deep_dives: all` lifts the cap on investigations. Under `models`, `all: <model>` sets every
+phase the file does not name itself. scripts/settings.py lists every setting and changes one.
 """
+import sys
 from pathlib import Path
 
 CONFIG = Path(".serpette/config.yaml")
@@ -40,7 +44,7 @@ def load_config():
     config = {key: (dict(val) if isinstance(val, dict) else val) for key, val in DEFAULTS.items()}
     if not CONFIG.exists():
         return config
-    block = None
+    block, named = None, set()
     for raw in CONFIG.read_text().splitlines():
         line = raw.split("#", 1)[0].rstrip()
         if not line.strip() or ":" not in line:
@@ -48,13 +52,22 @@ def load_config():
         key, _, rest = line.strip().partition(":")
         if raw[:1] in " \t" and block is not None:
             config.setdefault(block, {})[key] = _value(rest)
+            named.add((block, key))
         elif rest.strip():
             config[key], block = _value(rest), None
         else:
             block = key
             if not isinstance(config.get(key), dict):
                 config[key] = {}
+    everywhere = config["models"].pop("all", None)  # one line for every phase the file does not name itself
+    if everywhere:
+        config["models"].update({phase: everywhere for phase in DEFAULTS["models"] if ("models", phase) not in named})
     return config
+
+
+def slots(value):
+    """A cap on investigations as a number: `all` means no cap."""
+    return sys.maxsize if value == "all" else int(value)
 
 
 def ignored(path, config=None):

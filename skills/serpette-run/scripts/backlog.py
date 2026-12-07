@@ -20,8 +20,8 @@ import json
 import re
 import sys
 
-from serpette_config import load_config
-from tracker import TrackerError, git, tracker
+from serpette_config import load_config, slots as cap
+from tracker import TrackerError, git, step_of, tracker
 
 STAGES = [("serpette:verified", None), ("serpette:in-progress", "verify"), ("serpette:specified", "execute"),
           ("serpette:planned", "specify"), ("serpette:confirmed", "plan"), ("serpette:hypothesis", "investigate")]
@@ -67,7 +67,6 @@ def survey(write):
     base = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     tracked = git("ls-files").stdout.split()
     issues, pulls = where.issues(), where.pulls(base)
-    by_id = {i.get("id"): i for i in issues}
     out = {"base": base, "merged_now": [], "waiting_for_merge": [], "declined": [], "branch_missing": []}
 
     busy = {}  # file -> unmerged branch that changes it
@@ -80,7 +79,7 @@ def survey(write):
             if write:
                 where.mark_merged(pull)
                 for issue in issues:
-                    if issue.get("state") == "open" and number in (issue.get("id"), issue.get("parent")):
+                    if issue.get("state") == "open" and number in (issue.get("id"), step_of(issue)):
                         where.close(issue, f"{branch} is merged into {pull.get('base') or base}. Closed.")
         elif pull["status"] == "open":
             changed = pull["files"]
@@ -97,15 +96,14 @@ def survey(write):
     out["declined"] = [d for d in out["declined"] if d["issue"] in declined]
 
     opened = [i for i in issues if i.get("state") == "open" and i.get("id") not in done
-              and i.get("parent") not in done]
+              and step_of(i) not in done]
     label = lambda name: [{"issue": i["id"], "title": i.get("title", "")} for i in opened if name in i["labels"]]  # noqa: E731
     out["blocked"], out["waiting_for_person"] = label("serpette:blocked"), label("serpette:needs-human")
     out["rejected"] = [{"issue": i["id"], "title": i.get("title", "")} for i in issues if "serpette:rejected" in i["labels"]]
 
     resume = []
     for issue in opened:
-        step = "serpette:specified" in by_id.get(issue.get("parent"), {}).get("labels", [])  # a Mikado step of a spec
-        if step or set(issue["labels"]) & {"serpette:blocked", "serpette:needs-human", "serpette:ledger", "serpette:rejected"}:
+        if set(issue["labels"]) & {"serpette:blocked", "serpette:needs-human", "serpette:ledger", "serpette:rejected"}:
             continue
         if declined & {issue["id"], issue.get("parent")}:
             continue
@@ -145,9 +143,10 @@ def survey(write):
 
 
 def take(out, cfg, where, entries, run_type):
-    slots = cfg["quiet_day_backlog"] if run_type == "backlog" else cfg["max_deep_dives"]
+    limit = cfg["quiet_day_backlog"] if run_type == "backlog" else cfg["max_deep_dives"]
     if "stopped" in out:
-        slots = 0
+        limit = 0
+    slots = cap(limit)
     work = out["in_flight"][:slots]
     today = dt.date.today().isoformat()
     for item in entries[:max(slots - len(work), 0)]:
@@ -158,7 +157,7 @@ def take(out, cfg, where, entries, run_type):
                               f"{item['number']}. Promoted to issue {ident} on {today}: {item['title']}\n\n")
         work.append({"issue": ident, "title": item["title"], "start_at": "investigate"})
     out["queue"] = out["queue"][max(slots - len(out["in_flight"][:slots]), 0):]
-    out.update(run_type=run_type, slots=slots, work=work)
+    out.update(run_type=run_type, slots=limit, work=work)
 
 
 def main():

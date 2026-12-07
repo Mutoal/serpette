@@ -86,7 +86,9 @@ What must not vary: traps intact, tests passing, no production lines added. What
 
 `python evals/test_backlog.py` checks day two without a model or a network: one situation (a merged branch, a branch waiting, a finding part-way, a ledger queue) is built on the local tracker and again on GitHub, and the same assertions run on both. GitHub is `stub_gh.py`, copied onto `PATH` as `gh`; it answers in the shapes the real CLI returns and records every write. The file also checks what only GitHub has (a pull request closed without merging, a deleted branch, a `gh` that fails) that `scripts/questions.py status` sees an answer ticked or commented on the GitHub questions issue, and that `scripts/run_state.py` carries the state to a fresh checkout, writes a page a person can read beside it, and does nothing on the local platform.
 
-`python evals/test_template.py` fails when the workflow template names a script it cannot reach.
+`python evals/test_settings.py` checks `scripts/settings.py`: every setting the scripts read can be shown, set and reset, a change touches one line of the file, a value the scripts could not use is refused, and `max_deep_dives: all` and `models.all` reach the run plan and the triage check.
+
+`python evals/test_template.py` fails when a workflow template names a script it cannot reach, or lacks what its job depends on.
 
 ## Day two
 

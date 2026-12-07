@@ -35,7 +35,7 @@ If the only available fix could be subtly wrong and still look right, say so in 
 
 ## Behaviour-changing findings
 
-For a finding labelled `serpette:needs-human`, split the plan in two: steps that keep behaviour (tests, tidying, removing copies that are identical) and steps that change it. Open the first part as a new issue of its own, labelled `serpette:confirmed` only and linked to the original, so it can go ahead now. In the original, mark the steps that wait.
+For a finding labelled `serpette:needs-human`, split the plan in two: steps that keep behaviour (tests, tidying, removing copies that are identical) and steps that change it. Open the first part as a new issue of its own, labelled `serpette:confirmed` only and linked to the original as the platform file says (`Part of` it), so it can go ahead now. In the original, mark the steps that wait.
 
 What a person has to settle goes on the repository's questions list, not only in the plan: run `../serpette-run/scripts/questions.py add` as described in `../serpette-run/references/questions.md`, once per decision, and put the id it returns next to the steps that wait on it. The script says when a question is already open or already answered, so the same thing is not asked twice. A `serpette:needs-human` finding leaves this phase with every waiting step tied to a question id.
 

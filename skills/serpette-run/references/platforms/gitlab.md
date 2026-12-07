@@ -6,7 +6,7 @@ Same abstract operations, mapped to the `glab` CLI.
 | --- | --- |
 | List findings | `glab issue list --label serpette:hypothesis --all` |
 | Open issue | `glab issue create --title ... --description ... --label serpette:hypothesis` |
-| Create sub-issue | Work items with child tasks, or epics on higher tiers |
+| Split a finding | A new issue whose description starts with the line `Part of #N`, with a stage label of its own |
 | Comment | `glab issue note N --message ...` |
 | Change label | `glab issue update N --label serpette:confirmed --unlabel serpette:hypothesis` |
 | Open MR | `glab mr create --title ... --description ... --label serpette` |

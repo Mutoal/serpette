@@ -104,6 +104,19 @@ class Rules:
         self.assertEqual(again["merged_now"], [])
         self.assertEqual(self.writes(), writes, "a second run with nothing changed must write nothing")
 
+    def test_part_of_a_finding_with_a_stage_of_its_own_outlives_the_merge(self):
+        """Steps are a list inside the finding's issue now. A child issue that has a stage label is a
+        finding split off from another (the part that keeps behaviour): merging the other's branch says
+        nothing about it."""
+        self.build(ISSUES + [(6, "Part of two that keeps behaviour", ["serpette:confirmed"], 2, "Body\n")],
+                   [(2, "serpette/002-again", "app/c.py", "merged")])
+        out = self.run_script("backlog.py")
+        self.assertEqual({n: self.issue(n)["state"] for n in (2, 5, 6)}, {2: "closed", 5: "closed", 6: "open"})
+        self.assertIn((6, "specify"), [(int(r["issue"]), r["start_at"]) for r in out["in_flight"]])
+        again = self.run_script("backlog.py")
+        self.assertEqual(again["merged_now"], [], "the open part must not make the merge look new every run")
+        self.assertIn(6, self.numbers(again["in_flight"]))
+
     def test_tracker_is_sorted_the_same_way(self):
         out = self.run_script("backlog.py")
         self.assertEqual(self.numbers(out["waiting_for_merge"]), [4])
@@ -130,6 +143,14 @@ class Rules:
         self.write(".serpette/config.yaml", f"platform: {self.platform}\nquiet_day_backlog: 1\n")
         out = self.run_script("backlog.py", "take", "--run-type", "backlog")
         self.assertEqual([(int(w["issue"]), w["start_at"]) for w in out["work"]], [(4, "verify")])
+
+    def test_the_cap_on_investigations_can_be_lifted(self):
+        self.write(".serpette/config.yaml", f"platform: {self.platform}\nmax_deep_dives: 1\n")
+        self.assertEqual(len(self.run_script("backlog.py", "take", "--run-type", "full")["work"]), 1)
+        self.write(".serpette/config.yaml", f"platform: {self.platform}\nmax_deep_dives: all\n")
+        out = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual((out["slots"], len(out["work"]), out["queue"]), ("all", 3, []),
+                         "everything part-way and everything in the queue that no open branch holds")
 
     def test_blocked_issue_stops_new_work(self):
         self.label(3, "serpette:blocked")
