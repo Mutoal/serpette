@@ -52,7 +52,7 @@ Shared vocabulary for all serpette skills. Using the same words across runs, iss
 - **Action**: what a run may do: report, make script-proven removals only, or make full changes.
 - **Reach**: the files a run may change: within the vision, plus files the run itself adds there, and never a file the repository gives to another owner.
 - **Area**: a part of a repository named by paths (the `scope` setting) or by an owner's files.
-- **Profile**: a preset for vision, action and platform: `mine`, `team`, `repo` or `solo`.
+- **Profile**: a preset for vision and action: `repo` (recommended), `team` or `mine`. Set up before the first run, with the platform; there is no default.
 - **Scope**: one team's or person's vision and reach on a repository, with its own run state, ledger and questions when it has a name. (The `scope` setting holds only the paths of an area.)
 - **Neighbour**: a file read because it changes together with a touched file or copies one. Never changed.
 - **Anchor**: a place a question is about, written `path#name` (or the path alone for a whole file).

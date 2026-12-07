@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from scope import refuse_unusable, resolve
-from serpette_config import CONFIG, load_config
+from serpette_config import load_config, require_setup
 from tracker import SCOPE_LABEL
 
 # What a run may do decides which phases it has. `safe` makes only the removals a script has proved.
@@ -37,6 +37,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-type", choices=["backlog", "incremental", "full"], default="full")
     backlog = parser.parse_args().run_type == "backlog"
+    require_setup()
     config = load_config()
     scope = resolve(config)
     refuse_unusable(scope)
@@ -49,10 +50,6 @@ def main():
         "profile": config["profile"], "vision": config["vision"], "action": config["action"],
         "vision_files": count(scope["vision_set"]), "reach_files": count(scope["reach_set"]),
         "scope_label": f"{SCOPE_LABEL}{config['scope_name']}" if config["scope_name"] else "",
-        **({} if CONFIG.exists() and any(line.startswith("profile") for line in CONFIG.read_text().splitlines()) else
-           {"note": "No profile is set, so this run uses `mine`: your recent work and its neighbours, script-proven removals "
-                    "only, everything kept on this machine. `profile: solo` reads the whole repository and makes full "
-                    "changes, as earlier versions did."}),
         "max_deep_dives": config["quiet_day_backlog"] if backlog else config["max_deep_dives"],
         "dead_code_min_age_days": config["dead_code_min_age_days"],
         "fast_lane": lane,

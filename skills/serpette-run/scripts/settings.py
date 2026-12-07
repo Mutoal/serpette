@@ -4,6 +4,8 @@
   settings.py show             every setting: its value, its default, what it takes, what it does
   settings.py set KEY VALUE    check the value and write the one line to .serpette/config.yaml
   settings.py reset KEY        take the line out, so the default applies again
+  settings.py init --profile P --platform P [--action A] [--scope PATHS] [--owner NAMES] [--scope-name N]
+                               setup: write a new file from the answers; refused when one exists
 
 A model per phase is `models.<phase>`; `models.all` sets every phase that has no line of its own.
 A list is given with commas. The file is created when it is not there, and nothing else in it is
@@ -16,7 +18,7 @@ import json
 import re
 import sys
 
-from scope import combination_problems, ownership
+from scope import combination_problems, ownership, resolve
 from serpette_config import CONFIG, DEFAULTS, PROFILES, load_config
 
 MODELS = ["haiku", "sonnet", "opus", "fable"]
@@ -24,8 +26,8 @@ MODEL_CAUTION = ("serpette's results were measured with the default models{defau
                  "expect a different cost and a different spread between runs.")
 # key: (what it takes, what it does, a caution to pass on when it is changed or None)
 SETTINGS = {
-    "profile": (list(PROFILES), "A preset for vision, action and platform: mine (a developer in a shared repository), team, "
-                                "repo (a platform group) or solo (a small repository you own).", None),
+    "profile": (list(PROFILES), "A preset for vision and action: repo (the whole repository, full changes: a refactoring group "
+                                "or the owner of a small repository), team (one area) or mine (your own recent work).", None),
     "vision": (["touched", "area", "all"], "Where a run reads: what you touched and its neighbours, the area in `scope` or "
                                            "`owner`, or the whole repository.",
                "The reading pass and the investigations are paid per file read: a wider vision costs more on every run."),
@@ -128,8 +130,8 @@ def current(key, config, lines, where):
 
 def default(key):
     block, _, name = key.partition(".")
-    if key in PROFILES["mine"]:  # these three come from the profile in force
-        return PROFILES.get(load_config()["profile"], PROFILES["mine"])[key]
+    if key in PROFILES["repo"]:  # these come from the profile in force
+        return PROFILES.get(load_config()["profile"], PROFILES["repo"])[key]
     return (DEFAULTS[block].get(name) if name else DEFAULTS[key])
 
 
@@ -215,6 +217,25 @@ def cmd_reset(args):
     print(json.dumps({"key": key, "was": was, "now": current(key, load_config(), *lines_of()), "file": str(CONFIG)}, indent=2))
 
 
+def cmd_init(args):
+    if CONFIG.exists():
+        refuse(f"{CONFIG} already exists: change one setting at a time with `set`. Nothing was written.")
+    answers = {"profile": args.profile, "platform": args.platform, "action": args.action, "scope": args.scope,
+               "owner": args.owner, "scope_name": args.scope_name}
+    values = {key: checked(key, text) for key, text in answers.items() if text is not None}
+    write(["# serpette settings for this repository. Commit this file: scheduled runs and colleagues read it.",
+           "# Change a setting with the serpette-settings skill; every setting not written here has its default."]
+          + [f"{key}: {written(value)}" for key, value in values.items()])
+    problems = resolve(load_config(), near=False)["problems"]
+    if problems:
+        CONFIG.unlink()
+        refuse("refused, nothing was written: " + " ".join(problems))
+    config = load_config()
+    print(json.dumps({"file": str(CONFIG), "wrote": values,
+                      "profile_sets": {k: config[k] for k in PROFILES[values["profile"]] if k not in values},
+                      "next": "commit the file, so that scheduled runs and colleagues use the same settings"}, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -223,8 +244,13 @@ def main():
     p.add_argument("key")
     p.add_argument("value")
     sub.add_parser("reset").add_argument("key")
+    p = sub.add_parser("init")
+    p.add_argument("--profile", required=True)
+    p.add_argument("--platform", required=True)
+    for name in ("--action", "--scope", "--owner", "--scope-name"):
+        p.add_argument(name)
     args = parser.parse_args()
-    {"show": cmd_show, "set": cmd_set, "reset": cmd_reset}[args.command](args)
+    {"show": cmd_show, "set": cmd_set, "reset": cmd_reset, "init": cmd_init}[args.command](args)
 
 
 if __name__ == "__main__":

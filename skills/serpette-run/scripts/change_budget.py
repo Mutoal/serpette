@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from scope import in_vision, refuse_unusable, resolve
-from serpette_config import ignored, load_config
+from serpette_config import ignored, load_config, require_setup
 from tracker import TrackerError, Unsupported, tracker
 
 STATE_DIR = Path(".serpette")
@@ -67,6 +67,7 @@ def main():
                         help="after a finished run: save it to state so the next run starts from here")
     args = parser.parse_args()
 
+    require_setup()  # before anything is recorded or paid for
     cfg = load_config()
     scope = resolve(cfg)
     refuse_unusable(scope)  # settings that cannot work together: say so before anything is paid for

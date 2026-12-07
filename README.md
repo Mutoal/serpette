@@ -91,18 +91,17 @@ The repository follows the open Agent Plugins layout (`plugin.json` and `skills/
 
 ## Configure
 
-serpette starts out cautious. With no configuration it uses the `mine` profile: it reads what you changed in the last 30 days and the files next to it, removes only what a script can prove unused, changes only files you touched, and keeps everything on your machine. One word changes that:
+Set serpette up before the first run: ask your agent to set serpette up (the `serpette-settings` skill). It looks at the repository, asks who runs serpette, where findings go and whether to propose changes or only report, each with a recommended answer, and writes `.serpette/config.yaml`. Commit that file. A run on a repository that has not been set up stops before it costs anything.
 
-| `profile` | Reads | May do | Findings go to | For |
-| --- | --- | --- | --- | --- |
-| `mine` (default) | what you touched, plus neighbours | script-proven removals | files on your machine | a developer in a shared repository |
-| `team` | your team's area | full changes | the team's tracker | a team, on a schedule |
-| `repo` | the whole repository | report only | the tracker | a platform group |
-| `solo` | the whole repository | full changes | the tracker | a small repository you own |
+| `profile` | Reads | May change | For |
+| --- | --- | --- | --- |
+| `repo` (recommended) | the whole repository | any file; owners are asked to review | a refactoring or platform group; the owner of a small repository |
+| `team` | your team's area, and the files that share knowledge with it | your team's area only | a team that cleans its own area |
+| `mine` | what you touched lately, plus neighbours | script-proven removals in your files | a developer trying it on their own work |
 
-Earlier versions behaved like `solo`. A run never changes a file that the repository's `CODEOWNERS` gives to someone else, and several teams can run it on one repository without sharing state. The rules are in [scope.md](skills/serpette-run/references/scope.md).
+The whole repository is recommended because large clean-ups are done from above: one rule copied into several teams' code is only seen, and only fixed, from there. Owners named in `CODEOWNERS` are named on findings and pull requests and asked to review. A report without changes is `action: report` on any profile. Several teams can run it on one repository without sharing state. The rules are in [scope.md](skills/serpette-run/references/scope.md).
 
-Ask your agent to show or change a serpette setting (the `serpette-settings` skill): how many findings a run investigates (`all` lifts the cap), the model for each phase or one model for all of them, thresholds and full-run frequency. A script checks each value before writing it to `.serpette/config.yaml`. You can also copy `templates/config.yaml` there and edit it by hand. To run on a schedule, start your agent on one and ask it to run serpette: a Claude Code scheduled task, or on GitHub Actions `templates/serpette.yml` copied to `.github/workflows/`, which decides whether there is anything to do before any model starts. On GitHub, serpette keeps where the last run stopped on a branch named `serpette-state` in your repository, with a `README.md` you can read, so a run that starts from a fresh checkout carries on from the one before. A finding is one issue, and serpette closes it once you merge its pull request: at the next run, or at once if you also copy `templates/serpette-close.yml` (on the default branch GitHub closes it itself).
+Ask your agent to show or change a serpette setting (the `serpette-settings` skill): how many findings a run investigates (`all` lifts the cap), the model for each phase or one model for all of them, thresholds and full-run frequency. A script checks each value before writing it to `.serpette/config.yaml`. To run on a schedule, start your agent on one and ask it to run serpette: a Claude Code scheduled task, or on GitHub Actions `templates/serpette.yml` copied to `.github/workflows/`, which decides whether there is anything to do before any model starts. On GitHub, serpette keeps where the last run stopped on a branch named `serpette-state` in your repository, with a `README.md` you can read, so a run that starts from a fresh checkout carries on from the one before. A finding is one issue, and serpette closes it once you merge its pull request: at the next run, or at once if you also copy `templates/serpette-close.yml` (on the default branch GitHub closes it itself).
 
 ## Example: a CPG analytics stack
 

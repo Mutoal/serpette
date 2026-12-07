@@ -31,6 +31,13 @@ class SettingsTest(unittest.TestCase):
     def set(self, key, value, code=0):
         return self.run_script("settings.py", "set", key, value, code=code)
 
+    def plan(self):
+        """The run plan, once the two settings a run needs are written (setup's part, not under test here)."""
+        if "profile" not in (self.repo / CONFIG).read_text():
+            self.set("profile", "repo")
+            self.set("platform", "local")
+        return self.run_script("run_plan.py")
+
     def shown(self, key):
         return next(s for s in self.run_script("settings.py", "show")["settings"] if s["key"] == key)
 
@@ -62,7 +69,7 @@ class SettingsTest(unittest.TestCase):
         out = self.set("max_deep_dives", "5")
         self.assertEqual((out["was"], out["now"]), (3, 5))
         self.assertEqual((self.repo / CONFIG).read_text(), "max_deep_dives: 5\n")
-        self.assertEqual(self.run_script("run_plan.py")["max_deep_dives"], 5)
+        self.assertEqual(self.plan()["max_deep_dives"], 5)
         self.assertTrue(self.shown("max_deep_dives")["set_in_file"])
 
     def test_set_changes_one_line_and_keeps_the_rest_of_the_file(self):
@@ -82,7 +89,7 @@ class SettingsTest(unittest.TestCase):
     def test_all_investigations(self):
         out = self.set("max_deep_dives", "all")
         self.assertIn("max_open_pulls", out["caution"])
-        self.assertEqual(self.run_script("run_plan.py")["max_deep_dives"], "all")
+        self.assertEqual(self.plan()["max_deep_dives"], "all")
         # triage must then decide every candidate, not stop at three
         ranking = [{"rank": n, "name": f"candidate {n}"} for n in range(1, 6)]
         (self.repo / ".serpette/ranking.json").write_text(json.dumps(ranking))
@@ -126,7 +133,7 @@ class SettingsTest(unittest.TestCase):
         self.assertIn("fast_lane_keep: [pandas, src/legacy/report.py]", (self.repo / CONFIG).read_text())
         self.assertEqual(self.shown("fast_lane_keep")["value"], ["pandas", "src/legacy/report.py"])
         self.set("lenses", "backend,data")
-        self.assertEqual(self.run_script("run_plan.py")["lenses"], ["backend", "data"])
+        self.assertEqual(self.plan()["lenses"], ["backend", "data"])
 
     def test_a_value_that_cannot_work_is_refused_and_nothing_is_written(self):
         for key, value, says in (("max_deep_dives", "many", "a whole number"), ("full_run_every_days", "0", "1 or more"),

@@ -1,6 +1,6 @@
 ---
 name: serpette-settings
-description: Shows and changes how serpette runs on a repository - how many findings it investigates per run, which model each phase uses, the change threshold, the fast lane, where findings are tracked. Use when someone asks to see, change or reset a serpette setting, wants serpette to do more or less in a run, or wants a different model for it, even if they do not name the setting.
+description: Sets serpette up on a repository before its first run, and shows and changes how it runs - who it is for (profile), where findings go, how many findings it investigates per run, which model each phase uses, the change threshold, the fast lane, where findings are tracked. Use when someone asks to see, change or reset a serpette setting, wants serpette to do more or less in a run, or wants a different model for it, or a serpette run stopped because the repository is not set up, even if they do not name the setting.
 ---
 
 # serpette-settings
@@ -8,6 +8,20 @@ description: Shows and changes how serpette runs on a repository - how many find
 Settings live in `.serpette/config.yaml` in the target repository. One script knows every setting, what it takes and what it does, and is the only thing that writes the file. Do not read the file to answer and do not edit it yourself: a value the other scripts cannot use fails in the middle of a paid run, and the script refuses it before it is written.
 
 Run from the root of the target repository.
+
+## Set up
+
+A run refuses to start until `.serpette/config.yaml` names a `profile` and a `platform`, so that nobody gets a run they did not choose. Setup writes that file. Do it when asked to set serpette up, or when a run stopped for that reason. If the file already exists, setup is not needed: change one setting at a time below.
+
+1. **Look first.** Read the git remote, whether there is a `CODEOWNERS` file (`.github/`, the root or `docs/`), and the top-level folders. Do not ask what you can see.
+2. **Ask, one question at a time,** in this order, with the recommended answer first and one line on what each answer means. Wait for each answer before the next: an answer can change the next question.
+   - Who runs serpette here? **The whole repository** (`repo`, recommended): a refactoring or platform group, or the owner of a small repository; everything is read and changes are proposed anywhere. **One team's area** (`team`): changes only inside it. **Just my own recent work** (`mine`): script-proven removals in files I changed.
+   - Where do findings go? **GitHub** (`github`), recommended when the remote is on GitHub; otherwise **this machine** (`local`), files under `.serpette/`.
+   - Propose changes, or only report? **Changes as pull requests a person merges** (`full`, recommended), or **a report only** (`report`). Skip for `mine`, which makes only safe removals.
+   - For `team` only: which area? Folders, or the team's name as `CODEOWNERS` writes it (offer the names you found), and on GitHub a short `scope_name` for the team.
+   - When there is a `CODEOWNERS` file and the profile is `repo`, say that owners will be named on findings and pull requests and asked to review, and will not limit what a run changes.
+3. **Write it** with `python ../serpette-run/scripts/settings.py init --profile <p> --platform <p>`, adding `--action`, `--scope`, `--owner` and `--scope-name` only for answers given. It refuses answers that cannot work together, and an existing file; pass on what it says and ask again.
+4. **Say what was written**: the answers, what the profile set (`profile_sets`), that every other setting has its default and can be changed here, and that the file should be committed so scheduled runs and colleagues use the same settings. Do not commit it yourself and do not start a run.
 
 ## 1. See what there is
 
@@ -27,7 +41,7 @@ Find the setting in that output from what it does, not from its name. Some reque
 | too many pull requests at once | `max_open_pulls` |
 | never propose removing this | `fast_lane_keep` |
 | keep everything on my machine | `platform` (`local`) |
-| only look at my own work, our team's code, everything | `profile` (`mine`, `team`, `repo`, `solo`), or `vision` alone |
+| look at everything, only our team's code, only my own work | `profile` (`repo`, `team`, `mine`), or `vision` alone |
 | just tell me, change nothing; only the safe removals | `action` (`report`, `safe`, `full`) |
 | this is our code, these are our folders | `owner`, `scope`, and a `scope_name` on a shared tracker |
 

@@ -81,7 +81,7 @@ def main():
     state_dir = args.dest / ".serpette"
     state_dir.mkdir()
     (args.dest / ".git" / "info" / "exclude").open("a").write(".serpette/\n")
-    config = "profile: solo\nplatform: local\nmax_deep_dives: 3\n"
+    config = "profile: repo\nplatform: local\nmax_deep_dives: 3\n"
     if args.incremental:
         previous = git(args.dest, "rev-parse", "HEAD~1")
         (state_dir / "state.json").write_text(json.dumps(

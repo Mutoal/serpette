@@ -1,6 +1,7 @@
 # Example GitHub Actions workflow. Copy to .github/workflows/serpette.yml in your repository.
-# Requires an ANTHROPIC_API_KEY secret, and a committed .serpette/config.yaml with `profile: team` (and its scope) or
-# `profile: solo`: the default profile, mine, is for a person at their own checkout and finds nothing to read here. Branch protection should require a human to merge.
+# Requires an ANTHROPIC_API_KEY secret, and a committed .serpette/config.yaml naming `profile` (`repo` or `team`; `mine` is for a
+# person at their own checkout) and `platform: github`. Without it the job stops at the budget step, before any model starts.
+# Ask your agent to set serpette up to write it. Branch protection should require a human to merge.
 # The run state is kept on a branch named serpette-state, which the job creates; leave it alone.
 name: serpette
 

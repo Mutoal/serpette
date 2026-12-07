@@ -23,7 +23,7 @@ from collections import Counter
 from itertools import combinations
 from pathlib import Path
 
-from serpette_config import ignored, load_config
+from serpette_config import PROFILES, RENAMED, ignored, load_config
 
 OWNER_FILES = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"]
 # Written by a package manager when a manifest beside it changes: it goes with the manifest.
@@ -106,9 +106,11 @@ def neighbours(config, files, mine):
 
 def combination_problems(config, rules):
     """Settings that cannot work together, each with what to set first. Needs no look at the files."""
-    found = [f"{key} is `{config[key]}`; it takes one of: {', '.join(takes)}"
-             for key, takes in (("profile", ["mine", "team", "repo", "solo"]), ("vision", ["touched", "area", "all"]),
-                                ("action", ["report", "safe", "full"])) if config[key] not in takes]
+    found = [f"profile `{config['profile']}` is now called `{RENAMED[config['profile']]}`: write profile: {RENAMED[config['profile']]}"]\
+        if config["profile"] in RENAMED else []
+    found += [f"{key} is `{config[key]}`; it takes one of: {', '.join(takes)}"
+              for key, takes in (("profile", list(PROFILES)), ("vision", ["touched", "area", "all"]),
+                                 ("action", ["report", "safe", "full"])) if config[key] not in takes and config[key] not in RENAMED]
     if config["vision"] == "area":
         if not config["scope"] and not (config["owner"] and rules):
             found.append("vision is `area` but neither `scope` (paths) nor `owner` (with an ownership file in the repository) "
@@ -119,10 +121,10 @@ def combination_problems(config, rules):
     return found
 
 
-def resolve(config=None, ref="HEAD"):
+def resolve(config=None, ref="HEAD", near=True):
     """The scope of this run, as seen from `ref` (the base branch, when a work branch is being judged).
     `vision_set` and `reach_set` are sets of paths, or None for every file; `reaches(path)` also answers
-    for a file that does not exist yet."""
+    for a file that does not exist yet. `near=False` leaves an area's neighbours out, which needs no index."""
     config = config or load_config()
     files, rules = tracked(config, ref), ownership()
     out = {"profile": config["profile"], "vision": config["vision"], "action": config["action"], "platform": config["platform"],
@@ -146,6 +148,11 @@ def resolve(config=None, ref="HEAD"):
         inside, vision = (lambda path: True), None
     if config["vision"] == "area" and not vision and not out["problems"]:
         out["problems"].append(f"the area has no file: `scope` is {config['scope']} and `owner` is {config['owner']}")
+    elif config["vision"] == "area" and near:
+        # Read what shares knowledge with the area (its copies, what changes with it), so a rule written on both
+        # sides of a boundary is seen whole. Reach stays the area.
+        out["neighbours"] = neighbours(config, files, sorted(vision))
+        vision |= set(out["neighbours"])
     out["reaches"] = lambda path: inside(path) and not theirs(path)
     whole = vision is None and not (ours and rules)
     out.update(vision_set=vision, reach_set=None if whole else {p for p in files if out["reaches"](p)})

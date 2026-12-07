@@ -10,17 +10,20 @@ import sys
 from pathlib import Path
 
 CONFIG = Path(".serpette/config.yaml")
-# A profile is a preset: it supplies these three settings unless the file names them itself.
+# A profile is a preset: it supplies these two settings unless the file names them itself.
 PROFILES = {
-    "mine": {"vision": "touched", "action": "safe", "platform": "local"},   # a developer in a shared repository
-    "team": {"vision": "area", "action": "full", "platform": "github"},     # a team, on a schedule
-    "repo": {"vision": "all", "action": "report", "platform": "github"},    # a platform group
-    "solo": {"vision": "all", "action": "full", "platform": "github"},      # a small repository you own
+    "repo": {"vision": "all", "action": "full"},        # a refactoring group, or the owner of a small repository
+    "team": {"vision": "area", "action": "full"},       # a team that cleans its own area
+    "mine": {"vision": "touched", "action": "safe"},    # a developer trying it on their own work
 }
+RENAMED = {"solo": "repo"}
+# A run starts only when the file names these itself: nobody gets a run they did not choose.
+REQUIRED = ["profile", "platform"]
+SETUP_EXIT = 3
 DEFAULTS = {
-    "profile": "mine",
-    "vision": "touched",        # where a run reads: touched (my work and its neighbours), area, all
-    "action": "safe",           # what a run may do: report, safe (script-proven removals only), full
+    "profile": "repo",
+    "vision": "all",            # where a run reads: touched (my work and its neighbours), area, all
+    "action": "full",           # what a run may do: report, safe (script-proven removals only), full
     "scope": [],                # the paths that make up an area
     "owner": [],                # names as the repository's ownership file writes them
     "scope_name": "",           # keeps this scope's state, ledger and questions apart from others'
@@ -83,6 +86,25 @@ def load_config():
     if everywhere:
         config["models"].update({phase: everywhere for phase in DEFAULTS["models"] if ("models", phase) not in named})
     return config
+
+
+def missing_setup():
+    """The settings a run needs that the file does not name itself, in the order setup asks for them."""
+    if not CONFIG.exists():
+        return list(REQUIRED)
+    named = {line.split(":", 1)[0].strip() for line in CONFIG.read_text().splitlines()
+             if line[:1] not in " \t#" and ":" in line.split("#", 1)[0]}
+    return [key for key in REQUIRED if key not in named]
+
+
+def require_setup():
+    """Stop before anything is paid for when serpette has not been set up for this repository."""
+    missing = missing_setup()
+    if missing:
+        what = "has no settings file" if not CONFIG.exists() else "names no " + " and no ".join(f"`{k}`" for k in missing)
+        print(f"serpette is not set up for this repository: {CONFIG} {what}. Ask the serpette-settings skill to set "
+              f"serpette up; it asks for {', '.join(missing)} and writes the file. Nothing was run.", file=sys.stderr)
+        sys.exit(SETUP_EXIT)
 
 
 def slots(value):
