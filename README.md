@@ -10,7 +10,7 @@ A serpette is the small curved knife used to prune vines: many small, precise cu
 
 AI coding agents add code far more readily than they delete it. Each session starts from scratch, so agents re-implement helpers that already exist, introduce a second way of doing something, and leave dead code behind. Across a team using different agents, this compounds fast. A bigger, less consistent codebase then makes every future agent session slower and less accurate.
 
-serpette is a set of skills that runs on a schedule (daily is the default) and works the other way: it finds bloat, proves it, plans the removal, does it in small safe steps, and checks the result with an agent that did not do the work.
+serpette is a set of skills that runs on a schedule (every weekday in the GitHub Actions template) and works the other way: it finds bloat, proves it, plans the removal, does it in small safe steps, and checks the result with an agent that did not do the work.
 
 > Status: early. The pipeline runs end to end on a test repo (see `evals/RESULTS.md`); it has not been run on a production codebase yet.
 
@@ -18,13 +18,13 @@ serpette is a set of skills that runs on a schedule (daily is the default) and w
 
 ```
 serpette-run (orchestrator)
-  -> scan.py           every mechanical check, no model, same result every run
+  -> scan.py, fast_lane.py  every mechanical check, no model, same result every run; removals a script can prove safe
   -> serpette-scan         reading pass: the same knowledge defined in several places
-  -> fast_lane.py      removals a script can prove safe go straight to specify, execute, verify
+  -> fast-lane groups      the proven removals go straight to specify, execute, verify
   -> serpette-triage       signals become named hypotheses, ranked by value
   -> serpette-investigate  confirm or reject each hypothesis (Chesterton's fence)
   -> serpette-plan         Mikado graph of safe steps, characterisation tests first
-  -> serpette-specify      spec + acceptance criteria -> one issue with numbered steps (locked)
+  -> serpette-specify      spec, locked acceptance criteria and numbered steps, as one comment on the finding's issue
   -> serpette-execute      small reversible steps, net production lines removed
   -> serpette-verify       independent check against the original goal
   -> serpette-docs-sync    docs and names match the code
@@ -43,7 +43,7 @@ Scripts make the cheap decisions; the model is used for judgement.
 
 ## Install
 
-There are three ways in. All give the same nine skills and scripts; they differ in what comes with them.
+There are three ways in. All give the same ten skills (the nine phases and serpette-settings) and scripts; they differ in what comes with them.
 
 | Route | You get | Tested |
 | --- | --- | --- |
@@ -95,13 +95,17 @@ Set serpette up before the first run: ask your agent to set serpette up (the `se
 
 | `profile` | Reads | May change | For |
 | --- | --- | --- | --- |
-| `repo` (recommended) | the whole repository | any file; owners are asked to review | a refactoring or platform group; the owner of a small repository |
+| `repo` (recommended) | the whole repository | any file; owners are listed on its pull requests | a refactoring or platform group; the owner of a small repository |
 | `team` | your team's area, and the files that share knowledge with it | your team's area only | a team that cleans its own area |
 | `mine` | what you touched lately, plus neighbours | script-proven removals in your files | a developer trying it on their own work |
 
-The whole repository is recommended because large clean-ups are done from above: one rule copied into several teams' code is only seen, and only fixed, from there. Owners named in `CODEOWNERS` are named on findings and pull requests and asked to review. A report without changes is `action: report` on any profile. Several teams can run it on one repository without sharing state. The rules are in [scope.md](skills/serpette-run/references/scope.md).
+The whole repository is recommended because large clean-ups are done from above: one rule copied into several teams' code is only seen, and only fixed, from there. Owners named in `CODEOWNERS` are listed on findings and pull requests, in backticks so serpette notifies nobody; your repository's own code-owner review rules still apply. On any profile, `action: report` gives findings without changes and `action: safe` makes only the removals a script can prove. A team's area is set with `scope` (paths) or `owner` (its names in `CODEOWNERS`); with `owner` set, a run never changes a file `CODEOWNERS` gives to someone else. Several teams can run serpette on one repository without sharing state, each with its own `scope_name`. The rules are in [scope.md](skills/serpette-run/references/scope.md).
 
 Ask your agent to show or change a serpette setting (the `serpette-settings` skill): how many findings a run investigates (`all` lifts the cap), the model for each phase or one model for all of them, thresholds and full-run frequency. A script checks each value before writing it to `.serpette/config.yaml`. To run on a schedule, start your agent on one and ask it to run serpette: a Claude Code scheduled task, or on GitHub Actions `templates/serpette.yml` copied to `.github/workflows/`, which decides whether there is anything to do before any model starts. On GitHub, serpette keeps where the last run stopped on a branch named `serpette-state` in your repository, with a `README.md` you can read, so a run that starts from a fresh checkout carries on from the one before. A finding is one issue, and serpette closes it once you merge its pull request: at the next run, or at once if you also copy `templates/serpette-close.yml` (on the default branch GitHub closes it itself).
+
+When a finding needs a person's decision, it is labelled `serpette:needs-human` and its question goes into one issue labelled `serpette:questions`. Answer by ticking a box there or by commenting `Q-<id>: <answer>`; the next run picks the answer up. With `platform: local` the same list is `.serpette/questions.md`.
+
+Platforms: GitHub and local are supported. On GitLab, issues, merge requests and questions work, but earlier findings are not yet sorted by a script; see [gitlab.md](skills/serpette-run/references/platforms/gitlab.md).
 
 ## Example: a CPG analytics stack
 

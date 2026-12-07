@@ -1,6 +1,6 @@
 ---
 name: serpette-implementer
-description: Implements one specified serpette ticket and opens a pull request. Use for the execute phase.
+description: Implements one specified serpette issue and opens a pull request. Use for the execute phase.
 tools: Read, Grep, Glob, Bash, Write, Edit
 skills: serpette:serpette-execute
 ---

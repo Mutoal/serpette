@@ -47,7 +47,7 @@ SETTINGS = {
                        "Each confirmed investigation goes on to plan, specify, execute and verify, so cost grows with this "
                        "number. New work still stops while max_open_pulls ({max_open_pulls}) pull requests wait for a merge."),
     "quiet_day_backlog": ("count", "On a day with few changes, how many earlier findings to work on. 0 keeps a quiet day free.", None),
-    "max_open_pulls": ("days", "No new work starts while this many serpette/ branches wait for a person to merge.",
+    "max_open_pulls": ("count, 1 or more", "No new work starts while this many serpette/ branches wait for a person to merge.",
                        "This cap protects the people who review. Raise it only if they asked for more at once."),
     "dead_code_min_age_days": ("count", "Unreferenced code newer than this many days is treated as unfinished, not dead.", None),
     "fast_lane": (["on", "off"], "Whether removals a script can prove safe skip investigation.", None),
@@ -73,7 +73,7 @@ def allowed(takes):
     if isinstance(takes, list):
         return "one of: " + ", ".join(takes)
     return {"count": "a whole number, 0 or more", "days": "a whole number, 1 or more",
-            "count or all": "a whole number, 0 or more, or `all`", "list": "values separated by commas",
+            "count or all": "a whole number, 0 or more, or `all`", "count, 1 or more": "a whole number, 1 or more", "list": "values separated by commas",
             "name": "a short name in lower-case letters, digits and dashes",
             "model": f"one of {', '.join(MODELS)}, or a full model id starting with claude-"}.get(takes, "a " + takes)
 
@@ -97,7 +97,7 @@ def checked(key, text):
     elif takes == "count or all" and text == "all":
         ok, value = True, "all"
     else:
-        ok, value = number is not None and (number > 0 or takes != "days"), number
+        ok, value = number is not None and (number > 0 or takes not in ("days", "count, 1 or more")), number
     if not ok:
         refuse(f"{key} takes {allowed(takes)}; `{text}` is not that. Nothing was written.")
     return value

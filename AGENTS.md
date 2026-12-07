@@ -15,7 +15,7 @@ To run a maintenance pass on a repository, read and follow `skills/serpette-run/
 | serpette-triage | skills/serpette-triage/SKILL.md | Turn signals into ranked, named hypotheses |
 | serpette-investigate | skills/serpette-investigate/SKILL.md | Confirm or reject a hypothesis |
 | serpette-plan | skills/serpette-plan/SKILL.md | Plan safe steps (Mikado graph) |
-| serpette-specify | skills/serpette-specify/SKILL.md | Write spec, acceptance criteria, issues |
+| serpette-specify | skills/serpette-specify/SKILL.md | Write spec, locked acceptance criteria and numbered steps, as one comment on the finding's issue |
 | serpette-execute | skills/serpette-execute/SKILL.md | Implement in small reversible steps |
 | serpette-verify | skills/serpette-verify/SKILL.md | Independently check the goal was met |
 | serpette-docs-sync | skills/serpette-docs-sync/SKILL.md | Keep docs and names consistent with code |

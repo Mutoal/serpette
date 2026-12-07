@@ -50,7 +50,7 @@ Shared vocabulary for all serpette skills. Using the same words across runs, iss
 - **Declined**: a finding whose pull request a person closed without merging. No run works on it or closes it again; what happens next is that person's call.
 - **Vision**: where a run reads: what the person touched and its neighbours, an area, or the whole repository.
 - **Action**: what a run may do: report, make script-proven removals only, or make full changes.
-- **Reach**: the files a run may change: within the vision, plus files the run itself adds there, and, when the run names its own `owner`, never a file the repository gives to another owner. Under `repo` owners are asked to review and do not limit it.
+- **Reach**: the files a run may change: within the vision, plus files the run itself adds there, and, when the run names its own `owner`, never a file the repository gives to another owner. Under `repo` owners are listed on findings and pull requests and do not limit it.
 - **Area**: a part of a repository named by paths (the `scope` setting) or by an owner's files.
 - **Profile**: a preset for vision and action: `repo` (recommended), `team` or `mine`. Set up before the first run, with the platform; there is no default.
 - **Scope**: one team's or person's vision and reach on a repository, with its own run state, ledger and questions when it has a name. (The `scope` setting holds only the paths of an area.)

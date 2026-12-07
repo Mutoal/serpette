@@ -1,6 +1,6 @@
 ---
 name: serpette-specify
-description: Writes the spec and locked acceptance criteria for a planned bloat removal and breaks it into numbered steps inside the finding's issue. Use in a serpette run after planning, or when someone wants a refactor turned into well-scoped tickets.
+description: Writes the spec and locked acceptance criteria for a planned bloat removal and breaks it into numbered steps inside the finding's issue. Use in a serpette run after planning, or when someone wants a refactor turned into a spec with well-scoped steps.
 ---
 
 # serpette-specify

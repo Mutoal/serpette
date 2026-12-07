@@ -19,7 +19,7 @@ A run refuses to start until `.serpette/config.yaml` names a `profile` and a `pl
    - Where do findings go? **GitHub** (`github`), recommended when the remote is on GitHub; otherwise **this machine** (`local`), files under `.serpette/`.
    - Propose changes, or only report? **Changes as pull requests a person merges** (`full`, recommended), or **a report only** (`report`). Skip for `mine`, which makes only safe removals.
    - For `team` only: which area? Folders, or the team's name as `CODEOWNERS` writes it (offer the names you found), and on GitHub a short `scope_name` for the team.
-   - When there is a `CODEOWNERS` file and the profile is `repo`, say that owners will be named on findings and pull requests and asked to review, and will not limit what a run changes.
+   - When there is a `CODEOWNERS` file and the profile is `repo`, say that owners will be listed on findings and pull requests (not notified by serpette; the repository's own review rules still apply), and will not limit what a run changes.
 3. **Write it** with `python ../serpette-run/scripts/settings.py init --profile <p> --platform <p>`, adding `--action`, `--scope`, `--owner` and `--scope-name` only for answers given. It refuses answers that cannot work together, and an existing file; pass on what it says and ask again.
 4. **Say what was written**: the answers, what the profile set (`profile_sets`), that every other setting has its default and can be changed here, and that the file should be committed so scheduled runs and colleagues use the same settings. Do not commit it yourself and do not start a run.
 
