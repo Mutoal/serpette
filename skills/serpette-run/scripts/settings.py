@@ -16,12 +16,15 @@ import argparse
 import difflib
 import json
 import re
+import subprocess
 import sys
 
 from scope import combination_problems, ownership, resolve
-from serpette_config import CONFIG, DEFAULTS, PROFILES, load_config
+from serpette_config import CONFIG, DEFAULTS, PROFILES, RENAMED, REQUIRED, load_config
 
 MODELS = ["haiku", "sonnet", "opus", "fable"]
+PROFILE_KEYS = {key for preset in PROFILES.values() for key in preset}  # the settings a profile supplies
+AREA_ANSWERS = ["scope", "owner", "scope_name"]
 MODEL_CAUTION = ("serpette's results were measured with the default models{default}. Another model is unmeasured: "
                  "expect a different cost and a different spread between runs.")
 # key: (what it takes, what it does, a caution to pass on when it is changed or None)
@@ -33,7 +36,7 @@ SETTINGS = {
                "The reading pass and the investigations are paid per file read: a wider vision costs more on every run."),
     "action": (["report", "safe", "full"], "What a run may do: report findings only, make script-proven removals only, or make full changes.", None),
     "scope": ("list", "The paths that make up an area.", None),
-    "owner": ("list", "Your names in the repository's ownership file. A run never changes a file that file gives to someone else.", None),
+    "owner": ("list", "Your names in the repository's ownership file. When set, a run never changes a file that file gives to someone else.", None),
     "scope_name": ("name", "A short name that keeps this scope's run state, ledger and questions apart from other scopes' on a shared tracker.",
                    "Findings and run state recorded under the old name are not moved to the new one."),
     "touched_days": ("days", "How many days back your own commits count as touched.", None),
@@ -78,6 +81,8 @@ def allowed(takes):
 def checked(key, text):
     """The value as the config holds it, or a refusal that says what the setting takes."""
     takes, text = SETTINGS[key][0], text.strip()
+    if key == "profile" and text in RENAMED:
+        refuse(f"profile `{text}` is now called `{RENAMED[text]}`. Nothing was written.")
     number = int(text) if text.isdigit() else None
     if isinstance(takes, list):
         ok, value = text in takes, text
@@ -130,7 +135,9 @@ def current(key, config, lines, where):
 
 def default(key):
     block, _, name = key.partition(".")
-    if key in PROFILES["repo"]:  # these come from the profile in force
+    if key in REQUIRED:  # setup asks for these: nothing is chosen for the person
+        return None
+    if key in PROFILE_KEYS:  # these come from the profile in force
         return PROFILES.get(load_config()["profile"], PROFILES["repo"])[key]
     return (DEFAULTS[block].get(name) if name else DEFAULTS[key])
 
@@ -223,6 +230,14 @@ def cmd_init(args):
     answers = {"profile": args.profile, "platform": args.platform, "action": args.action, "scope": args.scope,
                "owner": args.owner, "scope_name": args.scope_name}
     values = {key: checked(key, text) for key, text in answers.items() if text is not None}
+    stray = [key for key in AREA_ANSWERS if key in values]
+    if stray and values["profile"] != "team":
+        refuse(f"{', '.join(stray)} describe a team's area, and the profile is `{values['profile']}`: give them with "
+               f"--profile team, or leave them out. Nothing was written.")
+    remote = subprocess.run(["git", "remote", "-v"], capture_output=True, text=True).stdout
+    if values["platform"] in ("github", "gitlab") and not remote.strip():
+        refuse(f"platform `{values['platform']}` keeps findings on the repository's host, and this repository has no remote: "
+               f"add the remote first, or choose local. Nothing was written.")
     write(["# serpette settings for this repository. Commit this file: scheduled runs and colleagues read it.",
            "# Change a setting with the serpette-settings skill; every setting not written here has its default."]
           + [f"{key}: {written(value)}" for key, value in values.items()])

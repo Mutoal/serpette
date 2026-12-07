@@ -318,7 +318,8 @@ class Profiles(Base):
             out = self.run_script("scope.py")
             self.assertEqual((out["vision"], out["action"], out["platform"]), expected + ("github",), profile)
         self.write(".serpette/config.yaml", "profile: repo\nplatform: github\n")
-        self.assertEqual((self.run_script("scope.py")["vision_files"], self.run_script("scope.py")["reach_files"]), ("all", "all"),
+        whole = self.run_script("scope.py")
+        self.assertEqual((whole["vision_files"], whole["reach_files"]), ("all", "all"),
                          "the ownership file names owners, it does not limit a whole-repository run")
 
     def test_combinations_that_cannot_work_are_refused(self):

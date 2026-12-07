@@ -71,7 +71,26 @@ class Setup(unittest.TestCase):
         self.assertEqual(self.run_script("change_budget.py"), "full")
         self.assertEqual(self.run_script("run_plan.py")["profile"], "repo")
 
+    def test_an_empty_line_is_not_an_answer(self):
+        self.write(".serpette/config.yaml", "profile:\nplatform: local\n")
+        self.assertIn("`profile`", self.run_script("change_budget.py", code=SETUP))
+
+    def test_a_file_without_the_two_lines_is_completed_one_setting_at_a_time(self):
+        self.write(".serpette/config.yaml", "max_deep_dives: 2\n")
+        said = self.run_script("run_plan.py", code=SETUP)
+        self.assertIn("settings.py set profile", said, "init refuses a file that exists: say what works instead")
+        self.run_script("settings.py", "set", "profile", "repo")
+        self.run_script("settings.py", "set", "platform", "local")
+        self.assertEqual(self.run_script("run_plan.py")["max_deep_dives"], 2)
+
+    def test_there_is_no_default_for_the_two_answers(self):
+        shown = {s["key"]: s["default"] for s in self.run_script("settings.py", "show")["settings"]}
+        self.assertEqual((shown["profile"], shown["platform"]), (None, None))
+
     def test_solo_is_refused_with_its_new_name(self):
+        for args in (["set", "profile", "solo"], ["init", "--profile", "solo", "--platform", "local"]):
+            self.assertIn("now called `repo`", self.run_script("settings.py", *args, code=2), args)
+        self.assertFalse((self.repo / ".serpette/config.yaml").exists())
         self.write(".serpette/config.yaml", "profile: solo\nplatform: local\n")
         self.assertIn("profile: repo", self.run_script("change_budget.py", code=2))
 
@@ -100,10 +119,18 @@ class Setup(unittest.TestCase):
         self.assertIn("already", self.run_script("settings.py", "init", "--profile", "mine", "--platform", "local", code=2))
         self.assertEqual((self.repo / ".serpette/config.yaml").read_text(), text, "an existing file is never replaced")
 
+    def test_init_refuses_answers_that_belong_to_another_profile_or_platform(self):
+        said = self.run_script("settings.py", "init", "--profile", "repo", "--platform", "local", "--scope", "payments/", code=2)
+        self.assertIn("team", said, "an area means nothing to repo: refused rather than written and ignored")
+        said = self.run_script("settings.py", "init", "--profile", "repo", "--platform", "github", code=2)
+        self.assertIn("remote", said, "findings cannot go to GitHub from a repository with no remote")
+        self.assertFalse((self.repo / ".serpette/config.yaml").exists())
+
     def test_init_takes_the_answers_for_a_team_and_refuses_an_area_with_nothing_in_it(self):
         said = self.run_script("settings.py", "init", "--profile", "team", "--platform", "local", "--scope", "nowhere/", code=2)
         self.assertIn("no file", said)
         self.assertFalse((self.repo / ".serpette/config.yaml").exists(), "nothing is written when the answers cannot work")
+        self.git("remote", "add", "origin", "https://github.com/example/shared.git")
         self.run_script("settings.py", "init", "--profile", "team", "--platform", "github", "--owner", "@org/payments",
                         "--scope-name", "payments", "--action", "report")
         out = self.run_script("scope.py")

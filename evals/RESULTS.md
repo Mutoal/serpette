@@ -436,3 +436,20 @@ Found and not fixed:
 - Under `safe` and `report` a confirmed finding that needs a decision gets no question, because questions are written in the plan phase.
 - With no ownership file the owners are written as `none`, which reads like a team name.
 - The cost log still records $0.
+
+## 2026-12-07: setup before the first run, and a whole-repository default (#13)
+
+Three profiles: `repo` (whole repository, full changes; recommended), `team` (an area and the files that share knowledge with it; changes only in the area) and `mine`. `solo` is refused with its new name, `repo`; the old report-only `repo` is `action: report`. No run starts until `.serpette/config.yaml` names `profile` and `platform` itself. `python evals/test_setup.py` checks the gate, `settings.py init` and the profiles (13 checks); the other script checks were brought to the new names, and the fast-lane check passes on a fresh test repository. The test repository is built with `profile: repo`, which reads and changes what `solo` did, so earlier measured runs stay comparable.
+
+One model run of the setup on the test repository, told to take the recommended answer to every question: $0.52. It read the remote (none) and looked for `CODEOWNERS` (none), took `repo`, `local` and `full` in that order, and wrote the file with `settings.py init`. Then it tried to commit the file, which the skill says not to do; the commit failed only because the test repository keeps `.serpette/` out of git. The likely cause is an instruction in the environment the run inherited, to commit work before ending. Not repeated, so no spread.
+
+### Review of the setup
+
+Fixed, each with a check: a `profile:` line with nothing after it passed the gate and then crashed; a file that existed without the two lines was sent to a setup that refuses existing files (the message and the skill now say to set the missing lines one at a time); `solo` given to `settings.py set` or `init` got the generic refusal; `settings.py show` gave `repo` and `local` as defaults the docs say do not exist; `init` wrote area answers for `repo` and `mine`, where they do nothing, and accepted `github` on a repository with no remote. The template no longer passes the gate unedited, the README's install steps lead with setup, merge requests on GitLab carry the owners line too, and three places that said a run never changes another owner's file now say that holds only when `owner` is set.
+
+Left as they are:
+
+- A file written on the `modes` branch with the old report-only `profile: repo` would now make full changes. That profile was never released, so no such file is known.
+- `missing_setup()` reads the config's top-level lines itself instead of asking `load_config()`, which cannot tell a line in the file from a default.
+- `init` writes the file and removes it when the answers cannot work, because the scope check reads the file.
+- The value lists for `vision` and `action` are still written in two places.

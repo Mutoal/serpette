@@ -11,7 +11,7 @@ Run from the root of the target repository.
 
 ## Set up
 
-A run refuses to start until `.serpette/config.yaml` names a `profile` and a `platform`, so that nobody gets a run they did not choose. Setup writes that file. Do it when asked to set serpette up, or when a run stopped for that reason. If the file already exists, setup is not needed: change one setting at a time below.
+A run refuses to start until `.serpette/config.yaml` names a `profile` and a `platform`, so that nobody gets a run they did not choose. Setup writes that file. Do it when asked to set serpette up, or when a run stopped for that reason. If the file exists but lacks one of the two lines, ask only the missing question and write it with `set` (below); `init` never replaces a file. If both lines are there, setup is done: change one setting at a time below.
 
 1. **Look first.** Read the git remote, whether there is a `CODEOWNERS` file (`.github/`, the root or `docs/`), and the top-level folders. Do not ask what you can see.
 2. **Ask, one question at a time,** in this order, with the recommended answer first and one line on what each answer means. Wait for each answer before the next: an answer can change the next question.

@@ -58,7 +58,7 @@ claude plugin marketplace add Mutoal/serpette
 claude plugin install serpette@serpette
 ```
 
-Then, in the repository you want pruned, ask Claude Code to run serpette (the `serpette-run` skill).
+Then, in the repository you want pruned, ask Claude Code to set serpette up (the `serpette-settings` skill, a few questions), and after that to run serpette (the `serpette-run` skill).
 
 ### Skills CLI
 
@@ -66,7 +66,7 @@ Then, in the repository you want pruned, ask Claude Code to run serpette (the `s
 npx skills add Mutoal/serpette
 ```
 
-This copies the skills into your project (for Claude Code, `.claude/skills/`); add `-a <agent>` to pick the agent and `-g` to install for all your projects. The scripts and references travel inside the `serpette-run` skill, so nothing else is needed. Then ask your agent to run serpette.
+This copies the skills into your project (for Claude Code, `.claude/skills/`); add `-a <agent>` to pick the agent and `-g` to install for all your projects. The scripts and references travel inside the `serpette-run` skill, so nothing else is needed. Then ask your agent to set serpette up, and to run it.
 
 What differs from the plugin:
 

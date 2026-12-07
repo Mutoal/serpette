@@ -92,8 +92,9 @@ def missing_setup():
     """The settings a run needs that the file does not name itself, in the order setup asks for them."""
     if not CONFIG.exists():
         return list(REQUIRED)
-    named = {line.split(":", 1)[0].strip() for line in CONFIG.read_text().splitlines()
-             if line[:1] not in " \t#" and ":" in line.split("#", 1)[0]}
+    named = {key.strip() for key, _, value in (line.split("#", 1)[0].partition(":") for line in CONFIG.read_text().splitlines()
+                                               if line[:1] not in " \t")
+             if value.strip()}  # `profile:` with nothing after it is not an answer
     return [key for key in REQUIRED if key not in named]
 
 
@@ -101,9 +102,12 @@ def require_setup():
     """Stop before anything is paid for when serpette has not been set up for this repository."""
     missing = missing_setup()
     if missing:
-        what = "has no settings file" if not CONFIG.exists() else "names no " + " and no ".join(f"`{k}`" for k in missing)
-        print(f"serpette is not set up for this repository: {CONFIG} {what}. Ask the serpette-settings skill to set "
-              f"serpette up; it asks for {', '.join(missing)} and writes the file. Nothing was run.", file=sys.stderr)
+        if not CONFIG.exists():
+            how = f"has no settings file. Ask the serpette-settings skill to set serpette up; it asks for {', '.join(missing)} and writes the file"
+        else:  # setup writes a new file only: complete this one
+            how = ("names no " + " and no ".join(f"`{k}`" for k in missing) + ". Ask the serpette-settings skill to set them, or run "
+                   + " and ".join(f"settings.py set {k} <value>" for k in missing))
+        print(f"serpette is not set up for this repository: {CONFIG} {how}. Nothing was run.", file=sys.stderr)
         sys.exit(SETUP_EXIT)
 
 
