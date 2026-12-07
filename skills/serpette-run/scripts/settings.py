@@ -4,6 +4,8 @@
   settings.py show             every setting: its value, its default, what it takes, what it does
   settings.py set KEY VALUE    check the value and write the one line to .serpette/config.yaml
   settings.py reset KEY        take the line out, so the default applies again
+  settings.py init --profile P --platform P [--action A] [--scope PATHS] [--owner NAMES] [--scope-name N]
+                               setup: write a new file from the answers; refused when one exists
 
 A model per phase is `models.<phase>`; `models.all` sets every phase that has no line of its own.
 A list is given with commas. The file is created when it is not there, and nothing else in it is
@@ -14,15 +16,31 @@ import argparse
 import difflib
 import json
 import re
+import subprocess
 import sys
 
-from serpette_config import CONFIG, DEFAULTS, load_config
+from scope import combination_problems, ownership, resolve
+from serpette_config import CONFIG, DEFAULTS, PROFILES, RENAMED, REQUIRED, load_config
 
 MODELS = ["haiku", "sonnet", "opus", "fable"]
+PROFILE_KEYS = {key for preset in PROFILES.values() for key in preset}  # the settings a profile supplies
+AREA_ANSWERS = ["scope", "owner", "scope_name"]
 MODEL_CAUTION = ("serpette's results were measured with the default models{default}. Another model is unmeasured: "
                  "expect a different cost and a different spread between runs.")
 # key: (what it takes, what it does, a caution to pass on when it is changed or None)
 SETTINGS = {
+    "profile": (list(PROFILES), "A preset for vision and action: repo (the whole repository, full changes: a refactoring group "
+                                "or the owner of a small repository), team (one area) or mine (your own recent work).", None),
+    "vision": (["touched", "area", "all"], "Where a run reads: what you touched and its neighbours, the area in `scope` or "
+                                           "`owner`, or the whole repository.",
+               "The reading pass and the investigations are paid per file read: a wider vision costs more on every run."),
+    "action": (["report", "safe", "full"], "What a run may do: report findings only, make script-proven removals only, or make full changes.", None),
+    "scope": ("list", "The paths that make up an area.", None),
+    "owner": ("list", "Your names in the repository's ownership file. When set, a run never changes a file that file gives to someone else.", None),
+    "scope_name": ("name", "A short name that keeps this scope's run state, ledger and questions apart from other scopes' on a shared tracker.",
+                   "Findings and run state recorded under the old name are not moved to the new one."),
+    "touched_days": ("days", "How many days back your own commits count as touched.", None),
+    "max_neighbours": ("count", "Most neighbour files read beside the touched ones.", None),
     "change_threshold_lines": ("count", "Changed lines since the last run below which a run is skipped and the lines carried over.", None),
     "full_run_every_days": ("days", "A full run is forced after this many days.", None),
     "max_deep_dives": ("count or all", "Most hypotheses investigated in one run. `all` investigates every candidate; 0 leaves only the fast lane.",
@@ -56,12 +74,15 @@ def allowed(takes):
         return "one of: " + ", ".join(takes)
     return {"count": "a whole number, 0 or more", "days": "a whole number, 1 or more",
             "count or all": "a whole number, 0 or more, or `all`", "list": "values separated by commas",
+            "name": "a short name in lower-case letters, digits and dashes",
             "model": f"one of {', '.join(MODELS)}, or a full model id starting with claude-"}.get(takes, "a " + takes)
 
 
 def checked(key, text):
     """The value as the config holds it, or a refusal that says what the setting takes."""
     takes, text = SETTINGS[key][0], text.strip()
+    if key == "profile" and text in RENAMED:
+        refuse(f"profile `{text}` is now called `{RENAMED[text]}`. Nothing was written.")
     number = int(text) if text.isdigit() else None
     if isinstance(takes, list):
         ok, value = text in takes, text
@@ -71,6 +92,8 @@ def checked(key, text):
         ok = all(re.fullmatch(r"[^\s\[\]#,]+", item) and (not choices or item in choices) for item in value)
     elif takes == "model":
         ok, value = text in MODELS or bool(re.fullmatch(r"claude-[\w.-]+", text)), text
+    elif takes == "name":
+        ok, value = bool(re.fullmatch(r"[a-z0-9][a-z0-9-]*", text)), text
     elif takes == "count or all" and text == "all":
         ok, value = True, "all"
     else:
@@ -112,7 +135,22 @@ def current(key, config, lines, where):
 
 def default(key):
     block, _, name = key.partition(".")
+    if key in REQUIRED:  # setup asks for these: nothing is chosen for the person
+        return None
+    if key in PROFILE_KEYS:  # these come from the profile in force
+        return PROFILES.get(load_config()["profile"], PROFILES["repo"])[key]
     return (DEFAULTS[block].get(name) if name else DEFAULTS[key])
+
+
+def write_checked(lines, before):
+    """Write, then make sure the change did not leave settings that cannot work together; put the file back
+    when it did. A problem that was there before is not held against the change: it may be the way out."""
+    already = combination_problems(load_config(), ownership())
+    write(lines)
+    problems = [p for p in combination_problems(load_config(), ownership()) if p not in already]
+    if problems:
+        write(before) if before else CONFIG.unlink()
+        refuse("refused, the file is as it was: " + " ".join(problems))
 
 
 def written(value):
@@ -144,6 +182,7 @@ def cmd_set(args):
     key = known(args.key)
     value = checked(key, args.value)
     lines, where = lines_of()
+    before = list(lines)
     was = current(key, load_config(), lines, where)
     block, _, name = key.partition(".")
     if key in where:
@@ -157,8 +196,11 @@ def cmd_set(args):
         lines.insert(max(inside + [where[block]]) + 1, f"  {name}: {written(value)}")
     else:
         lines += [f"{block}:", f"  {name}: {written(value)}"]
-    write(lines)
+    write_checked(lines, before)
     out = {"key": key, "was": was, "now": value, "file": str(CONFIG)}
+    if key == "profile":
+        out.update(sets={k: v for k, v in PROFILES[value].items() if k not in where},
+                   overridden_in_file=[k for k in PROFILES[value] if k in where])
     own = [other for other in where if other.startswith("models.") and other != "models.all"]
     if key == "models.all" and own:
         out.update(own_line=own, note="These phases have a line of their own in the file and keep their model. "
@@ -173,13 +215,40 @@ def cmd_reset(args):
     if key not in where:
         print(json.dumps({"key": key, "now": default(key), "note": "already the default: the file does not set it"}, indent=2))
         return
-    was = current(key, load_config(), lines, where)
+    was, before = current(key, load_config(), lines, where), list(lines)
     del lines[where[key]]
     block, _, name = key.partition(".")
     if name and not any(other.startswith(block + ".") for other in where if other != key):
         del lines[where[block]]  # a heading with nothing under it
-    write(lines)
+    write_checked(lines, before)
     print(json.dumps({"key": key, "was": was, "now": current(key, load_config(), *lines_of()), "file": str(CONFIG)}, indent=2))
+
+
+def cmd_init(args):
+    if CONFIG.exists():
+        refuse(f"{CONFIG} already exists: change one setting at a time with `set`. Nothing was written.")
+    answers = {"profile": args.profile, "platform": args.platform, "action": args.action, "scope": args.scope,
+               "owner": args.owner, "scope_name": args.scope_name}
+    values = {key: checked(key, text) for key, text in answers.items() if text is not None}
+    stray = [key for key in AREA_ANSWERS if key in values]
+    if stray and values["profile"] != "team":
+        refuse(f"{', '.join(stray)} describe a team's area, and the profile is `{values['profile']}`: give them with "
+               f"--profile team, or leave them out. Nothing was written.")
+    remote = subprocess.run(["git", "remote", "-v"], capture_output=True, text=True).stdout
+    if values["platform"] in ("github", "gitlab") and not remote.strip():
+        refuse(f"platform `{values['platform']}` keeps findings on the repository's host, and this repository has no remote: "
+               f"add the remote first, or choose local. Nothing was written.")
+    write(["# serpette settings for this repository. Commit this file: scheduled runs and colleagues read it.",
+           "# Change a setting with the serpette-settings skill; every setting not written here has its default."]
+          + [f"{key}: {written(value)}" for key, value in values.items()])
+    problems = resolve(load_config(), near=False)["problems"]
+    if problems:
+        CONFIG.unlink()
+        refuse("refused, nothing was written: " + " ".join(problems))
+    config = load_config()
+    print(json.dumps({"file": str(CONFIG), "wrote": values,
+                      "profile_sets": {k: config[k] for k in PROFILES[values["profile"]] if k not in values},
+                      "next": "commit the file, so that scheduled runs and colleagues use the same settings"}, indent=2))
 
 
 def main():
@@ -190,8 +259,13 @@ def main():
     p.add_argument("key")
     p.add_argument("value")
     sub.add_parser("reset").add_argument("key")
+    p = sub.add_parser("init")
+    p.add_argument("--profile", required=True)
+    p.add_argument("--platform", required=True)
+    for name in ("--action", "--scope", "--owner", "--scope-name"):
+        p.add_argument(name)
     args = parser.parse_args()
-    {"show": cmd_show, "set": cmd_set, "reset": cmd_reset}[args.command](args)
+    {"show": cmd_show, "set": cmd_set, "reset": cmd_reset, "init": cmd_init}[args.command](args)
 
 
 if __name__ == "__main__":

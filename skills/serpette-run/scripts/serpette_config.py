@@ -10,7 +10,25 @@ import sys
 from pathlib import Path
 
 CONFIG = Path(".serpette/config.yaml")
+# A profile is a preset: it supplies these two settings unless the file names them itself.
+PROFILES = {
+    "repo": {"vision": "all", "action": "full"},        # a refactoring group, or the owner of a small repository
+    "team": {"vision": "area", "action": "full"},       # a team that cleans its own area
+    "mine": {"vision": "touched", "action": "safe"},    # a developer trying it on their own work
+}
+RENAMED = {"solo": "repo"}
+# A run starts only when the file names these itself: nobody gets a run they did not choose.
+REQUIRED = ["profile", "platform"]
+SETUP_EXIT = 3
 DEFAULTS = {
+    "profile": "repo",
+    "vision": "all",            # where a run reads: touched (my work and its neighbours), area, all
+    "action": "full",           # what a run may do: report, safe (script-proven removals only), full
+    "scope": [],                # the paths that make up an area
+    "owner": [],                # names as the repository's ownership file writes them
+    "scope_name": "",           # keeps this scope's state, ledger and questions apart from others'
+    "touched_days": 30,
+    "max_neighbours": 20,
     "change_threshold_lines": 200,
     "full_run_every_days": 30,
     "max_deep_dives": 3,
@@ -20,7 +38,7 @@ DEFAULTS = {
     "fast_lane": "on",
     "fast_lane_max_lines": 300,
     "fast_lane_keep": [],
-    "platform": "github",
+    "platform": "local",
     "lenses": [],
     # Agent tooling that lives inside the repository (installed skills, this tool's own state) is not
     # the team's code. Scanning it filled more than half of a scan with signals about serpette itself.
@@ -36,7 +54,7 @@ DEFAULTS = {
 def _value(text):
     text = text.strip()
     if text.startswith("[") and text.endswith("]"):
-        return [item.strip() for item in text[1:-1].split(",") if item.strip()]
+        return [item.strip().strip("\"'") for item in text[1:-1].split(",") if item.strip()]
     return int(text) if text.isdigit() else text.strip("\"'")
 
 
@@ -44,7 +62,7 @@ def load_config():
     config = {key: (dict(val) if isinstance(val, dict) else val) for key, val in DEFAULTS.items()}
     if not CONFIG.exists():
         return config
-    block, named = None, set()
+    block, named, top = None, set(), set()
     for raw in CONFIG.read_text().splitlines():
         line = raw.split("#", 1)[0].rstrip()
         if not line.strip() or ":" not in line:
@@ -55,14 +73,42 @@ def load_config():
             named.add((block, key))
         elif rest.strip():
             config[key], block = _value(rest), None
+            top.add(key)
         else:
             block = key
             if not isinstance(config.get(key), dict):
                 config[key] = {}
+    config.update({key: value for key, value in PROFILES.get(config["profile"], {}).items() if key not in top})
+    for key, default in DEFAULTS.items():  # one name written without brackets is still a list of one
+        if isinstance(default, list) and not isinstance(config[key], list):
+            config[key] = [str(config[key])]
     everywhere = config["models"].pop("all", None)  # one line for every phase the file does not name itself
     if everywhere:
         config["models"].update({phase: everywhere for phase in DEFAULTS["models"] if ("models", phase) not in named})
     return config
+
+
+def missing_setup():
+    """The settings a run needs that the file does not name itself, in the order setup asks for them."""
+    if not CONFIG.exists():
+        return list(REQUIRED)
+    named = {key.strip() for key, _, value in (line.split("#", 1)[0].partition(":") for line in CONFIG.read_text().splitlines()
+                                               if line[:1] not in " \t")
+             if value.strip()}  # `profile:` with nothing after it is not an answer
+    return [key for key in REQUIRED if key not in named]
+
+
+def require_setup():
+    """Stop before anything is paid for when serpette has not been set up for this repository."""
+    missing = missing_setup()
+    if missing:
+        if not CONFIG.exists():
+            how = f"has no settings file. Ask the serpette-settings skill to set serpette up; it asks for {', '.join(missing)} and writes the file"
+        else:  # setup writes a new file only: complete this one
+            how = ("names no " + " and no ".join(f"`{k}`" for k in missing) + ". Ask the serpette-settings skill to set them, or run "
+                   + " and ".join(f"settings.py set {k} <value>" for k in missing))
+        print(f"serpette is not set up for this repository: {CONFIG} {how}. Nothing was run.", file=sys.stderr)
+        sys.exit(SETUP_EXIT)
 
 
 def slots(value):

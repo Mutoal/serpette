@@ -42,6 +42,7 @@ import re
 import sys
 from pathlib import Path
 
+from scope import owners, resolve
 from serpette_config import load_config, slots
 
 STATE = Path(".serpette")
@@ -57,6 +58,7 @@ SKIP_REASONS = {
     "new-code": "unreferenced code newer than dead_code_min_age_days",
     "weak-evidence": "the evidence can be read two ways (factor of safety)",
     "ledger": "already open, or closed as rejected with the evidence unchanged",
+    "outside-reach": "none of its files is in the reach of this run; it belongs to their owner",
 }
 
 
@@ -98,6 +100,12 @@ def rank(signals):
 
 def write_ranking():
     ranking = rank(json.loads(SIGNALS.read_text()))
+    scope = resolve()
+    for c in ranking:  # where this run may change code: all of the candidate, part of it, or none
+        outside = [f for f in c["files"] if not scope["reaches"](f)]
+        c["reach"] = "inside" if not outside else "crosses" if len(outside) < len(c["files"]) else "outside"
+        c["outside"] = [{"file": f, "owners": owners(f, scope["rules"])} for f in outside]
+        c["owners"] = {f: owners(f, scope["rules"]) for f in c["files"]} if scope["rules"] else {}
     RANKING.write_text(json.dumps(ranking, indent=1) + "\n")
     print("rank  disagree  parts  sources  files  kind                name")
     for c in ranking:
@@ -121,7 +129,9 @@ def check(path):
             problems.append(f"rank {c['rank']} ({c['name'][:50]}) has no decision; decide every candidate in order "
                             f"until {limit} are investigated")
             break
-        if d.get("decision") == "investigate":
+        if c.get("reach") == "outside" and (d.get("decision"), d.get("reason")) != ("skip", "outside-reach"):
+            problems.append(f"rank {c['rank']}: no file of it is in reach; skip it with the reason outside-reach")
+        elif d.get("decision") == "investigate":
             investigated.append(c["rank"])
         elif d.get("decision") != "skip" or d.get("reason") not in SKIP_REASONS or not d.get("note"):
             problems.append(f"rank {c['rank']}: a skip needs a reason from {sorted(SKIP_REASONS)} and a note")

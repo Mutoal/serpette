@@ -204,6 +204,7 @@ def main():
     parser.add_argument("--query", action="store_true", help="report duplicates as JSON")
     parser.add_argument("--all", action="store_true", help="with --query: whole codebase, not just changed files")
     parser.add_argument("--files", nargs="*", help="with --query: files to check instead of changed_files.txt")
+    parser.add_argument("--files-from", metavar="FILE", help="with --query: the same, one path per line in a file")
     parser.add_argument("--min-lines", type=int, default=5)
     parser.add_argument("--threshold", type=float, default=0.6)
     parser.add_argument("--limit", type=int, default=200)
@@ -216,6 +217,8 @@ def main():
         return
     if args.all:
         focus = None
+    elif args.files_from:
+        focus = set(Path(args.files_from).read_text().split("\n")) - {""}
     elif args.files is not None:
         focus = set(args.files)
     else:

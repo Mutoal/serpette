@@ -21,6 +21,7 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from scope import named, resolve
 from serpette_config import load_config
 from unused_deps import IMPORT_NAMES
 
@@ -308,13 +309,16 @@ def decide(args):
         repo = Repo(today, plan["min_age_days"])
         branches = git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes").split()
         keep = [str(k) for k in config["fast_lane_keep"]]
+        scope = resolve(config)
         eligible = []
         for ids, label, item, reason in candidates(repo, json.loads((STATE / "signals.json").read_text())):
             if item and not reason:
                 part = Path(item["path"]).parts[0] if len(Path(item["path"]).parts) > 1 else "root"
                 item.update(signals=ids, group=f"{part}-{'dependencies' if item['kind'] == 'dependency' else 'code'}")
                 waiting = [b for b in branches if b.endswith("fast-" + item["group"])]
-                if item["path"] in keep or item["name"] in keep:
+                if not scope["reaches"](item["path"]):
+                    reason = f"outside the reach of this run ({named(item['path'], scope['rules'])}): theirs to remove"
+                elif item["path"] in keep or item["name"] in keep:
                     reason = "listed in fast_lane_keep"
                 elif waiting:
                     reason = f"an earlier fast-lane change for {item['group']} is still open (branch {waiting[0]})"

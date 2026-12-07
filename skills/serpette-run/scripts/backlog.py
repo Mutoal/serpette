@@ -87,6 +87,7 @@ def survey(write):
             out["waiting_for_merge"].append({"issue": number, "branch": branch, "files": changed})
         elif pull["status"] == "declined":
             out["declined"].append({"issue": number, "branch": branch})
+    busy = {**where.held_by_others(), **busy}
     # A pull that names no issue says nothing about any issue: "" would match every issue without a parent.
     named = lambda *statuses: {p["issue"] for p in pulls if p["issue"] and (not statuses or p["status"] in statuses)}  # noqa: E731
     has_pull, done = named(), named("merged")
@@ -99,11 +100,12 @@ def survey(write):
               and step_of(i) not in done]
     label = lambda name: [{"issue": i["id"], "title": i.get("title", "")} for i in opened if name in i["labels"]]  # noqa: E731
     out["blocked"], out["waiting_for_person"] = label("serpette:blocked"), label("serpette:needs-human")
+    out["outside_reach"] = label("serpette:outside-reach")  # confirmed, but part of it is someone else's code
     out["rejected"] = [{"issue": i["id"], "title": i.get("title", "")} for i in issues if "serpette:rejected" in i["labels"]]
 
     resume = []
     for issue in opened:
-        if set(issue["labels"]) & {"serpette:blocked", "serpette:needs-human", "serpette:ledger", "serpette:rejected"}:
+        if set(issue["labels"]) & {"serpette:blocked", "serpette:needs-human", "serpette:outside-reach", "serpette:ledger", "serpette:rejected"}:
             continue
         if declined & {issue["id"], issue.get("parent")}:
             continue

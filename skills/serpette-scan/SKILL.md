@@ -22,7 +22,7 @@ For each question:
 - Decide whether the definitions agree. A field, case or check that one copy has and another lacks is a disagreement, even when everything they share matches. If they differ, find an input where they give different results, and run them if you can. That input is the evidence.
 - If the concept is defined once, or the question does not apply to this codebase, still answer, with one place or none. "Checked, defined once" is a result.
 
-On an incremental run, answer for the concepts the changed files define or use, and still list every place across the whole codebase.
+When `.serpette/focus_files.txt` exists, the run is about those files only: an incremental run, or a vision narrower than the repository (`../serpette-run/references/scope.md`). Read them first and answer for the concepts they define or use, then search the whole codebase for the other places each of those concepts is written, and list them all. Do not go looking for concepts none of those files states: the person asked for a run about their own work, and the merge leaves such answers out (`outside_vision_left_out`).
 
 If a lens in `../serpette-run/references/lenses/` matches the repo (front end, back end, data), read it for where such knowledge tends to hide in that stack.
 

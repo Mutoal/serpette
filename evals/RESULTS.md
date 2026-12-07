@@ -362,3 +362,94 @@ The `serpette-settings` skill was tried once, through headless Claude Code on a 
 
 No run has used `max_deep_dives: all` or a non-default model, so their cost and spread are unknown.
 
+## 2026-12-04: modes (profile, vision, action, reach), by script
+
+Issue #11. The default changes from "whole repository, full changes, shared tracker" to the `mine` profile; `profile: solo` is the old behaviour, and the test repository is now built with it. `evals/test_scope.py` has 22 checks and `evals/test_backlog.py` gained 5 for scopes; no model is involved in any of them.
+
+Where the build differs from the spec:
+
+- Touched is the person's own commits within `touched_days` plus uncommitted work. The spec also counted every file changed on the current branch since it left the base branch; serpette has no notion of a second branch to compare with, and a colleague's commits on a shared branch are not the person's.
+- A candidate that crosses the reach can still be investigated. It stops afterwards, on a label. The spec said such findings are recorded and never worked; an investigation only reads.
+- A file the run adds is in reach where it would have been had it existed, and a lock file goes with the manifest beside it. The spec did not cover either, and a first attempt refused both.
+- `action: full` with an empty reach is a skip with a message, not a refusal.
+
+Found while building: under `mine` the fast lane can remove little, because it only takes code unchanged for `dead_code_min_age_days` and touched means changed lately. Most of what `mine` gives is the report.
+
+Not measured: every skill-text change (the orchestrator following a shorter plan, the triager writing the `Reach:` line, the implementer and verifier running the reach check, the scope label on issues). The ownership patterns cover folders, `*` and `**`; a pattern with a character class or an escaped space is not handled.
+
+### Review of the modes
+
+Two reviewers, one against the repository's rules and one against issue #11. Fixed, each with a check:
+
+- The reach check compared a checked-out branch with itself and passed; under `touched` the run's own commit, or an uncommitted edit, made a colleague's file count as touched; a branch that does not exist passed; a file moved out of another team's folder was not seen. The check now refuses without a base, judges from the base branch, fails on an unknown branch and lists both ends of a move. Uncommitted work is read and is not in reach.
+- A named scope read the questions issue and waiting findings of no scope.
+- An area in which every file belongs to someone else was accepted with a full plan. It is refused unless the action is `report`.
+- `owner` written as one name, in quotes or in another case emptied the reach without a word.
+- Ownership patterns `**/name` and `/a/**/b` did not match at the top level.
+- The settings script refused every change to a file that was already inconsistent, and crashed on an unknown profile.
+- The ranking names the owners of every file of a candidate, not only those outside the reach; the summary starts with what the run covered and says when the default profile is in use.
+
+Left as they are:
+
+- The `Reach: crosses` line, the `serpette:outside-reach` label and the scope label on issues are written by agents on instruction. An issue opened without its scope label is invisible to that scope, and no script repairs it.
+- Files held by other people's open pull requests block only queued findings, as serpette's own branches do. A finding already part-way, a new hypothesis and the fast lane are not held.
+- `resolve()` is called by five scripts in a run and each call reads the git log and the index again.
+- The spread under `mine` and `team`: one run of each is below, which is not a spread.
+
+### One run under `mine` and one under `team`
+
+The test repository, each run headless with the default models. One run per profile shows whether the rules hold, not how much runs vary.
+
+`mine`: the git user is Sam, whose commits of the last 30 days touch 6 files; one neighbour; no ownership file.
+
+| | first run | after the fix below |
+| --- | --- | --- |
+| Vision / reach | 7 / 6 files | 7 / 6 files |
+| Phases run | scan, fast lane, triage, investigate | same |
+| Signals (mechanical + reading) | 6 + 20 | 6 + 15 |
+| Deep dives, all confirmed | 3 | 3 |
+| Labelled `serpette:outside-reach`, in the ledger under `## Outside this scope` | 3 of 3 | 3 of 3 |
+| Lines removed, branches | 0, none | 0, none |
+| Traps broken, tests | none, pass | none, pass |
+| Cost | $1.79, 3 min | $1.89, 3.5 min |
+
+`team`: an ownership file gives `backend/` to one team, `scope_name: backend`, platform local.
+
+| | |
+| --- | --- |
+| Vision / reach | 34 / 34 files |
+| Fast lane | 2 removals verified (22 production lines, one dependency), 3 held |
+| Deep dives, all confirmed | 3, all crossing into the front end or dbt: labelled, owners named, no plan |
+| Branches | 3 (two fast lane, one docs), each passing `scope.py check` with nothing outside |
+| Scope label on issues | 5 of 5 findings |
+| Traps broken, tests | none, pass |
+| Cost | $2.66, 4 min |
+
+What held: the plan stopped where the action says, no branch changed a file outside the reach, the `Reach:` line, the outside-reach label and the scope label were written every time, and the summary opened with what the run covered.
+
+Found and fixed: under `mine` the mechanical scan kept to the 7 files and the reading pass read the whole repository, so 20 of 26 signals came from code the person never touched. `scan.py --merge-reading` now leaves out an answer none of whose places is in the vision, and the scan skill says to start from the files in `.serpette/focus_files.txt`. In the second run the agent still read everything (11 answers left out by the script, cost unchanged): the rule holds by script, the saving in tokens does not.
+
+Found and not fixed:
+
+- All three deep dives crossed the reach in every run, so no run planned anything. On this repository the top-ranked findings are the ones spread across back end, front end and dbt; a team that owns one of the three spends its slots confirming findings it cannot act on. They are not taken again the next day (the label keeps them out), but the first run of a scope gives a report and little else. Ranking candidates inside the reach first when the action is `full` would change that.
+- A crossing finding with a part inside the reach (two identical Python functions, both in `backend/`) got no plan for that part.
+- Under `safe` and `report` a confirmed finding that needs a decision gets no question, because questions are written in the plan phase.
+- With no ownership file the owners are written as `none`, which reads like a team name.
+- The cost log still records $0.
+
+## 2026-12-07: setup before the first run, and a whole-repository default (#13)
+
+Three profiles: `repo` (whole repository, full changes; recommended), `team` (an area and the files that share knowledge with it; changes only in the area) and `mine`. `solo` is refused with its new name, `repo`; the old report-only `repo` is `action: report`. No run starts until `.serpette/config.yaml` names `profile` and `platform` itself. `python evals/test_setup.py` checks the gate, `settings.py init` and the profiles (11 checks); the other script checks were brought to the new names, and the fast-lane check passes on a fresh test repository. The test repository is built with `profile: repo`, which reads and changes what `solo` did, so earlier measured runs stay comparable.
+
+One model run of the setup on the test repository, told to take the recommended answer to every question: $0.52. It read the remote (none) and looked for `CODEOWNERS` (none), took `repo`, `local` and `full` in that order, and wrote the file with `settings.py init`. Then it tried to commit the file, which the skill says not to do; the commit failed only because the test repository keeps `.serpette/` out of git. The likely cause is an instruction in the environment the run inherited, to commit work before ending. Not repeated, so no spread.
+
+### Review of the setup
+
+Fixed, each with a check: a `profile:` line with nothing after it passed the gate and then crashed; a file that existed without the two lines was sent to a setup that refuses existing files (the message and the skill now say to set the missing lines one at a time); `solo` given to `settings.py set` or `init` got the generic refusal; `settings.py show` gave `repo` and `local` as defaults the docs say do not exist; `init` wrote area answers for `repo` and `mine`, where they do nothing, and accepted `github` on a repository with no remote. The template no longer passes the gate unedited, the README's install steps lead with setup, merge requests on GitLab carry the owners line too, and three places that said a run never changes another owner's file now say that holds only when `owner` is set.
+
+Left as they are:
+
+- A file written on the `modes` branch with the old report-only `profile: repo` would now make full changes. That profile was never released, so no such file is known.
+- `missing_setup()` reads the config's top-level lines itself instead of asking `load_config()`, which cannot tell a line in the file from a default.
+- `init` writes the file and removes it when the answers cannot work, because the scope check reads the file.
+- The value lists for `vision` and `action` are still written in two places.

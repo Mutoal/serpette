@@ -15,7 +15,7 @@ Software that is used keeps growing in complexity unless someone works to reduce
 
 ## 1. Decide the run type (no model judgement needed)
 
-Run `python scripts/run_state.py restore`, then `python scripts/change_budget.py`. The first fetches the state the last run saved, because an agent in the cloud starts from a fresh checkout and would otherwise take every run for a first run. Saved state replaces the file on disk; with nothing saved, the file on disk is used. Never commit anything under `.serpette/` but `config.yaml`, even when told to commit your work before ending: those are this pass's working files, the script keeps them out of `git status`, and on the base branch they would ride along in every pull request. The second reads `.serpette/state.json` and `.serpette/config.yaml` and prints one of:
+Run `python scripts/run_state.py restore`, then `python scripts/change_budget.py`. The first fetches the state the last run saved, because an agent in the cloud starts from a fresh checkout and would otherwise take every run for a first run. Saved state replaces the file on disk; with nothing saved, the file on disk is used. Never commit anything under `.serpette/` but `config.yaml`, even when told to commit your work before ending: those are this pass's working files, the script keeps them out of `git status`, and on the base branch they would ride along in every pull request. The second reads `.serpette/state.json` and `.serpette/config.yaml` and prints one of the words below. If it refuses because serpette is not set up (exit code 3), stop: say that the repository needs setting up and that the `serpette-settings` skill does it. When a person is in the conversation, offer to run that setup now; in a scheduled or headless run, end there. If it refuses because the settings cannot work together, report what it says to set and stop. Do not write a setting yourself in either case: which profile and platform a repository has is its people's choice.
 
 - `skip`: changes since the last run are under the threshold. The script records them as carried over. Stop here, unless `python scripts/questions.py status` gives a finding the action `close` or `replan`: a person's answer is worth a run even when the code has not moved. In that case do step 2 and step 3, then only plan and the later phases for those findings, and docs-sync. Otherwise run `python scripts/run_state.py save`, since the lines carried over are part of the state, and stop. Stopping costs nothing, which is the point.
 - `backlog`: a quiet day too, but earlier findings are waiting and `quiet_day_backlog` allows working some of them. Leave out step 4 (the scan and the fast lane) and the scan and triage phases, and do the rest.
@@ -48,7 +48,9 @@ Then run `python scripts/fast_lane.py`. It picks, by fixed rules, the removals t
 
 ## 5. Dispatch phases as separate sub-agents
 
-Run `python scripts/run_plan.py --run-type <type>`. It prints the settings and the ordered phases, each with its agent and model. Follow that output exactly: same order, the model it names for each agent, and no phase skipped unless its `when` says so. Docs-sync runs last on every run that got past triage, even when nothing was executed. The plan comes from a script so that two runs with the same config are set up the same way.
+Run `python scripts/run_plan.py --run-type <type>`. It prints the settings and the ordered phases, each with its agent and model. Follow that output exactly: same order, the model it names for each agent, and no phase skipped unless its `when` says so. When the plan lists docs-sync, it runs last on every run that got past triage, even when nothing was executed. The plan comes from a script so that two runs with the same config are set up the same way.
+
+The plan also says what this run covers: `vision` is where it reads, `action` what it may do, and `reach_files` how many files it may change (`references/scope.md`). The phases it lists are the only ones this run has. With `action: report` there is no change at all, and with `safe` only the fast lane changes code: do not add a phase the plan leaves out, however easy a fix looks, because the person chose how far a run may go before it started.
 
 Once triage has finished (straight away on a backlog run), run `python scripts/backlog.py take --run-type <type>`. Its `work` list is the whole of this run's work from investigate onward: those issues, each starting at the phase it names, plus any issue the planner splits off from one of them, and no others. It fills the run's slots with findings an earlier run left part-way, then this run's new hypotheses, then the ledger queue from the top, which it turns into hypothesis issues itself. A finding that already has a branch waiting for a merge is finished as far as a run is concerned: do not reopen it, redo it or build on its branch. The same goes for one whose pull request a person closed without merging (`declined`): that was a person's answer. If `work` is empty, say why (the output's `stopped`) and go to docs-sync.
 
@@ -71,6 +73,8 @@ After triage, run `python scripts/scan.py --account` yourself. It checks that ev
 
 In Claude Code the agents ship with the plugin, each limited to the tools its phase needs. In other tools, start a fresh session per phase with the same inputs. The verifier must never share a session with the implementer.
 
+A confirmed finding whose issue has a line `Reach: crosses` touches code this run may not change: label it `serpette:outside-reach`, give it no plan, and add it to the ledger under `## Outside this scope` with the owners named on that line.
+
 A finding labelled `serpette:needs-human` is not specified or executed: its fix changes behaviour, and that is a person's call. The planner splits off any part that keeps behaviour as its own issue without that label, and that issue goes through specify, execute and verify like any other. The planner puts what a person must settle on the questions list.
 
 Fast-lane groups run one at a time, each through specify, execute and verify, before triage starts: they are the surest gain, and nothing else may be reading the working folder while a branch is checked out. They do not count against `max_deep_dives`.
@@ -89,9 +93,11 @@ If verification fails: label the issue `serpette:blocked`, stop dispatching exec
 
 ## Output
 
-Run `python scripts/questions.py status` again. Start the summary with its open questions, each as id, question and finding, worded as the script prints them, and say where to answer (the platform file names the place). Then say which answers this run picked up and what it did with each.
+Start with one line from the run plan: profile, vision and its number of files, action, files in reach, and the scope name if there is one; then the plan's `note` if it has one. "Nothing found" means nothing found there.
 
-Then a short summary: run type, what the fast lane removed and what it held (from `.serpette/fast_lane.json`), findings waiting for a person and branches waiting for a merge (from `backlog.py`), findings opened, PRs opened, anything blocked or carried over, net production lines removed (`scripts/net_lines.py`) and cost (`scripts/log_cost.py summary --run <date> --net-lines <n>`).
+Run `python scripts/questions.py status` again. Next come its open questions, each as id, question and finding, worded as the script prints them, and say where to answer (the platform file names the place). Then say which answers this run picked up and what it did with each.
+
+Then a short summary: run type, what the fast lane removed and what it held (from `.serpette/fast_lane.json`), findings waiting for a person and branches waiting for a merge (from `backlog.py`), findings outside the reach with their owners (from `backlog.py` and the fast lane's held list), findings opened, PRs opened, anything blocked or carried over, net production lines removed (`scripts/net_lines.py`) and cost (`scripts/log_cost.py summary --run <date> --net-lines <n>`).
 
 End with bugs noticed in passing, if any (see below).
 

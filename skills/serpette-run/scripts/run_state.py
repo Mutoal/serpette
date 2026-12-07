@@ -45,9 +45,15 @@ def fetch(remote):
     return must("rev-parse", "FETCH_HEAD")
 
 
-def restore(remote):
+def names(scope_name):
+    """The scope's two files on the branch. Scopes share the branch and each has its own pair."""
+    suffix = f"-{scope_name}" if scope_name else ""
+    return f"state{suffix}.json", f"README{suffix}.md"
+
+
+def restore(remote, scope_name):
     saved = fetch(remote)
-    shown = git("show", f"{saved}:state.json") if saved else None
+    shown = git("show", f"{saved}:{names(scope_name)[0]}") if saved else None
     if not shown or shown.returncode != 0:
         kept = f"keeping {STATE} as it is" if STATE.exists() else "the next run is a full run"
         print(f"no saved state on {remote}/{BRANCH}: {kept}")
@@ -57,14 +63,14 @@ def restore(remote):
     print(f"restored {STATE} from {remote}/{BRANCH} at {saved[:7]}")
 
 
-def page(state):
+def page(state, scope_name):
     """The state for a person. Built from the state alone, so an unchanged state gives an unchanged branch."""
     commit, carried = state.get("last_run_commit"), state.get("carried_over")
     last = f"{state['last_run_date']} ({state.get('last_run_type', 'type not recorded')})" if state.get("last_run_date") else "none yet"
     return "\n".join([
-        "# serpette run state", "",
+        "# serpette run state" + (f": {scope_name}" if scope_name else ""), "",
         "Written by serpette after each run, so that the next one knows where the last one stopped.",
-        "The scripts read `state.json`; this page says the same thing for a person. Do not edit either.", "",
+        f"The scripts read `{names(scope_name)[0]}`; this page says the same thing for a person. Do not edit either.", "",
         f"- Last run: {last}",
         f"- Scanned up to: {f'`{commit[:7]}`' if commit else 'nothing yet'}",
         f"- Last full run: {state.get('last_full_run_date', 'none yet')}",
@@ -72,7 +78,7 @@ def page(state):
         + (f"{carried.get('lines')} (counted {carried.get('checked')})" if carried else "none"), ""])
 
 
-def save(remote):
+def save(remote, scope_name):
     if not STATE.exists():
         print(f"nothing to save: {STATE} does not exist")
         return
@@ -81,9 +87,12 @@ def save(remote):
     except ValueError:
         sys.exit(f"run_state.py: {STATE} is not valid JSON, so it is not saved")
     blob = must("hash-object", "-w", str(STATE))
-    readme = must("hash-object", "-w", "--stdin", feed=page(state))
-    tree = must("mktree", feed=f"100644 blob {readme}\tREADME.md\n100644 blob {blob}\tstate.json\n")
+    readme = must("hash-object", "-w", "--stdin", feed=page(state, scope_name))
     parent = fetch(remote)
+    mine = dict(zip(names(scope_name), (blob, readme)))
+    kept = [row for row in (must("ls-tree", parent).splitlines() if parent else []) if row.split("\t")[1] not in mine]
+    rows = sorted(kept + [f"100644 blob {sha}\t{name}" for name, sha in mine.items()], key=lambda row: row.split("\t")[1])
+    tree = must("mktree", feed="\n".join(rows) + "\n")
     if parent and must("rev-parse", f"{parent}^{{tree}}") == tree:
         print(f"unchanged since {parent[:7]}: nothing pushed")
         return
@@ -96,10 +105,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["restore", "save"])
     args = parser.parse_args()
-    if load_config()["platform"] == "local":
+    config = load_config()
+    if config["platform"] == "local":
         print("platform local: the state stays on disk, nothing to restore or save")
         return
-    (restore if args.command == "restore" else save)("origin")
+    (restore if args.command == "restore" else save)("origin", config["scope_name"])
 
 
 if __name__ == "__main__":

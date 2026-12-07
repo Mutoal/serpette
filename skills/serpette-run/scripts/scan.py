@@ -19,9 +19,9 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter, defaultdict
-from itertools import combinations
 from pathlib import Path
 
+from scope import co_changes, refuse_unusable, resolve
 from serpette_config import ignored, load_config
 from tracker import TrackerError, Unsupported, tracker
 
@@ -62,9 +62,13 @@ def read(path):
         return ""
 
 
-def own_scripts(full):
+def own_scripts(focus):
+    """`focus` is the files this scan is about, or None for all of them."""
     out = []
-    for command in ([str(HERE / "build_index.py"), "--query"] + (["--all"] if full else []),
+    if focus is not None:
+        STATE.mkdir(exist_ok=True)
+        (STATE / "focus_files.txt").write_text("\n".join(focus))
+    for command in ([str(HERE / "build_index.py"), "--query"] + (["--all"] if focus is None else ["--files-from", str(STATE / "focus_files.txt")]),
                     [str(HERE / "unused_deps.py")]):
         result = run([sys.executable, *command])
         if result is None or result.returncode != 0:
@@ -142,17 +146,11 @@ def jscpd():
 
 def git_history(files):
     """Hotspots (changed often and large) and pairs of files that change together."""
-    log = run(["git", "log", "-500", "--name-only", "--format=%x00"]).stdout
-    present = {str(f) for f in files}
-    commits = [[p for p in block.split("\n") if p in present] for block in log.split("\0")]
-    commits = [c for c in commits if 0 < len(c) <= 30]  # ignore bulk commits
-    changes = Counter(p for c in commits for p in c)
+    changes, pairs = co_changes(str(f) for f in files)
     out = []
     sizes = {p: read(Path(p)).count("\n") for p, n in changes.items() if n >= 3}
     for path in sorted(sizes, key=lambda p: -changes[p] * sizes[p])[:5]:
         out.append(signal("hotspot", [path], f"changed in {changes[path]} commits, {sizes[path]} lines", "git history"))
-    together = Counter(pair for c in commits for pair in combinations(sorted(c), 2))
-    pairs = [(n, a, b) for (a, b), n in together.items() if n >= 2 and n / min(changes[a], changes[b]) >= 0.5]
     for n, a, b in sorted(pairs, key=lambda t: (t[1].split("/")[0] == t[2].split("/")[0], -t[0], t[1], t[2]))[:15]:
         where = "in different parts of the system" if a.split("/")[0] != b.split("/")[0] else "in the same part"
         out.append(signal("temporal-coupling", [a, b], f"changed together in {n} commits, {where}", "git history"))
@@ -224,7 +222,13 @@ def scan(args):
     changed_file = STATE / "changed_files.txt"
     changed = None if args.full or not changed_file.exists() or not read(changed_file).strip() \
         else [l for l in read(changed_file).splitlines() if l]
-    signals = own_scripts(changed is None)
+    scope = resolve()
+    refuse_unusable(scope)
+    covers = "full" if changed is None else f"{len(changed)} changed files"
+    if scope["vision_set"] is not None:  # the paid reading follows the vision, not the size of the repository
+        changed = sorted(scope["vision_set"]) if changed is None else [c for c in changed if c in scope["vision_set"]]
+        covers += f", vision {scope['vision']}: {len(scope['vision_set'])} files"
+    signals = own_scripts(changed)
     if not args.no_tools:
         if any(f.suffix in JS_SUFFIXES for f in files):
             signals += knip(files)
@@ -237,7 +241,7 @@ def scan(args):
     STATE.mkdir(exist_ok=True)
     SIGNALS.write_text(json.dumps(signals, indent=1) + "\n")
     print(json.dumps({"signals": len(signals), "by_kind": Counter(s["kind"] for s in signals),
-                      "scope": "full" if changed is None else f"{len(changed)} changed files"}))
+                      "scope": covers}))
 
 
 def anchor(place):
@@ -272,10 +276,14 @@ def merge_reading(args):
     if problems:
         sys.exit("reading pass incomplete:\n  " + "\n  ".join(problems))
     kinds = {q["key"]: q["kind"] for q in QUESTIONS}
-    found, keys = [], Counter()
+    found, keys, left_out = [], Counter(), []
+    vision = resolve()["vision_set"]
     for a in answers:
         if len(a["places"]) < 2 and a["agree"] is not False:
             continue  # checked, defined once or not at all: nothing to report
+        if vision is not None and not vision & {re.sub(r":\d+.*$| .*$", "", str(p)) for p in a["places"]}:
+            left_out.append(a["concept"])  # no file in the vision states it: not this run's to raise
+            continue
         kind = kinds[a["question"]]
         if kind == "knowledge":
             kind = "knowledge-drift" if a["agree"] is False else "knowledge-duplicate"
@@ -300,7 +308,7 @@ def merge_reading(args):
         if is_lead and not any(len(files & places) > 1 for places in covered):
             leads.append({"id": s["id"], "files": sorted(files)})
     print(json.dumps({"questions_answered": len(QUESTIONS), "answers": len(answers), "signals_added": len(found),
-                      "signals": len(signals), "leads_no_answer_covers": leads}))
+                      "signals": len(signals), "outside_vision_left_out": left_out, "leads_no_answer_covers": leads}))
 
 
 def account(args):

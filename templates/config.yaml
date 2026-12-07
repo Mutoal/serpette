@@ -1,5 +1,29 @@
-# Copy to .serpette/config.yaml in your repository, or ask your agent to change a serpette setting
-# (the serpette-settings skill), which writes only the lines that differ from the defaults.
+# serpette settings. The setup in the serpette-settings skill writes this file for you; a copy edited by hand works too.
+# A run starts only when this file names `profile` and `platform` itself.
+
+# Who runs serpette here, in one word, and where findings go. Uncomment one of each: a run refuses to start until you do.
+# Who runs serpette here. It supplies vision and action below unless you write them yourself.
+#   repo  the whole repository; full changes, owners asked to review (a refactoring group, or a small repository you own)
+#   team  your team's area (set scope or owner, and scope_name) and what shares knowledge with it; changes only in the area
+#   mine  what you touched lately and its neighbours; script-proven removals in your files only
+# profile: repo
+
+# Where findings, questions and run state are kept: github, gitlab, or local (files under .serpette/).
+# platform: github
+
+# Where a run reads (touched, area, all) and what it may do (report, safe, full). Left out: the profile decides.
+# vision: all
+# action: full
+
+# An area: paths, or your names in the repository's CODEOWNERS file. With `owner` set, a run never changes a file CODEOWNERS gives to someone else.
+scope: []
+owner: []
+# Keeps this scope's run state, ledger and questions apart from other teams' on a shared tracker.
+# scope_name: payments
+
+# For vision touched: how many days back your own commits count, and how many neighbour files are read beside them.
+touched_days: 30
+max_neighbours: 20
 
 # Lines changed since the last run below which the run is skipped and carried over.
 change_threshold_lines: 200
@@ -24,9 +48,6 @@ ignore_paths: [.claude/, .agents/, .cursor/, .codex/, .serpette/, skills-lock.js
 
 # Which lens(es) to load: frontend, backend, data. Leave empty to auto-detect.
 lenses: []
-
-# Where findings are tracked: github, gitlab, or local (files under .serpette/, nothing leaves the machine).
-platform: github
 
 # Unreferenced code newer than this is treated as unfinished, not dead.
 dead_code_min_age_days: 14

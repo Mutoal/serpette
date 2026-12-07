@@ -9,7 +9,7 @@ Same abstract operations, mapped to the `glab` CLI.
 | Split a finding | A new issue whose description starts with the line `Part of #N`, with a stage label of its own |
 | Comment | `glab issue note N --message ...` |
 | Change label | `glab issue update N --label serpette:confirmed --unlabel serpette:hypothesis` |
-| Open MR | `glab mr create --title ... --description ... --label serpette` |
+| Open MR | `glab mr create --title ... --description ... --label serpette`, with a line `Owners:` listing what `python scripts/scope.py owners <changed files>` prints, in backticks |
 | Review | `glab mr approve N` / `glab mr note N --message ...` |
 
 Questions for a person work as in `github.md`: one issue labelled `serpette:questions`, body copied out with `glab issue view N --output json` (field `description`; add `--comments` for the notes) and back with `glab issue update N --description "$(cat .serpette/questions.md)"`.

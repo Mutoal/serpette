@@ -14,6 +14,7 @@ Implement the steps listed under `### Steps` in the issue's spec, in order, smal
 - **One step, run tests, commit.** Small steps keep every point revertible. Start each commit message with its step (`S3: ...`) so every change traces back to the spec.
 - **Stay inside the spec.** Do not change an interface the spec did not list, and do not fix unrelated things you notice; open a hypothesis issue for them instead.
 - **Mistake-proof (poka-yoke).** Before each commit, run the tests and `../serpette-run/scripts/net_lines.py`. A step that adds production lines needs a reason in the commit message.
+- **Stay inside the reach.** Before opening the pull request, run `python ../serpette-run/scripts/scope.py check <branch> --base <the branch it was cut from>`. It fails when the branch changes a file this run may not change (someone else's code, or outside the area). Make it pass by taking those changes out, never by changing a setting; if the step cannot be done without them, stop and say so on the issue.
 - **Do not add bloat while removing it.** New tests and docs should be as small as they can be while still doing their job.
 
 ## Fast-lane issues

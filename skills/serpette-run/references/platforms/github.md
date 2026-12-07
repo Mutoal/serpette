@@ -5,11 +5,11 @@ Skills speak in abstract operations. This file maps them to the `gh` CLI. An MCP
 | Operation | Command |
 | --- | --- |
 | List findings | `python scripts/backlog.py` (in the `serpette-run` skill's folder): the tracker sorted into blocked, waiting for a person, waiting for a merge, declined, part-way, rejected and queued. It calls `gh` itself |
-| Open issue | `gh issue create --title ... --body-file ... --label serpette:hypothesis` |
+| Open issue | `gh issue create --title ... --body-file ... --label serpette:hypothesis`, and `--label <scope_label>` when the run plan prints one (create the label first if the repository lacks it: `gh label create <scope_label> --force`) |
 | Split a finding | A new issue whose body starts with the line `Part of #N`, with a stage label of its own. Only the planner does this, for the part of a finding that need not wait for a person. Steps of a spec are never issues |
 | Comment | `gh issue comment N --body-file ...` |
 | Change label | `gh issue edit N --add-label serpette:confirmed --remove-label serpette:hypothesis` |
-| Open PR | Push a branch `serpette/<N>-<slug>`, then `gh pr create --title ... --body-file ... --label serpette`, with a line `Closes #N` in the body naming the one issue it implements |
+| Open PR | Push a branch `serpette/<N>-<slug>`, then `gh pr create --title ... --body-file ... --label serpette` (and the scope label, as for issues), with a line `Closes #N` in the body naming the one issue it implements, and a line `Owners:` listing what `python scripts/scope.py owners <changed files>` prints, in backticks so nobody is notified by serpette (GitHub requests code-owner reviews itself where the repository asks for them) |
 | Review | `gh pr review N --approve` / `--request-changes --body-file ...` |
 
 ## What the scripts rely on
@@ -39,6 +39,8 @@ The list (`../questions.md`) is the body of the one open issue labelled `serpett
 `serpette:blocked` means verification failed. No new execute work starts while a blocked issue is open.
 
 `serpette:fast-lane` marks an issue opened from `scripts/fast_lane.py`. It starts at `serpette:specified` and follows the same path from there.
+
+`serpette:outside-reach` goes on a confirmed finding that needs a change to code this run may not change (`../scope.md`). No run works on it.
 
 `serpette:needs-human` goes alongside `serpette:confirmed` when the fix would change what the system does or reports. It gets a plan and then waits for a person.
 

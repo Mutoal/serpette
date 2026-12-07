@@ -27,6 +27,7 @@ from pathlib import Path
 
 STATE = Path(".serpette")
 PARENT = re.compile(r"\A\s*Part of #(\d+)")
+SCOPE_LABEL = "serpette:scope/"
 STAGE_LABELS = ["serpette:verified", "serpette:in-progress", "serpette:specified", "serpette:planned",
                 "serpette:confirmed", "serpette:hypothesis"]
 
@@ -144,6 +145,9 @@ class Local:
         return {p.name.split("-")[0]: p.read_text(encoding="utf-8", errors="ignore")
                 for p in sorted((STATE / "issues").glob("*.md"))}
 
+    def held_by_others(self):
+        return {}  # the local tracker has no list of other people's open work
+
     def issue_text(self, number):
         return self._texts().get(str(number).zfill(3), "")
 
@@ -179,8 +183,11 @@ class GitHub:
     and belongs to the issue its body closes. A finding split off from another starts its body with
     `Part of #N`."""
 
-    def __init__(self):
+    def __init__(self, scope_name=""):
         self.problems, self._issues, self._pulls, self._detail = [], None, None, {}
+        # Several scopes can share one repository: a named scope owns the issues carrying its label,
+        # and a run with no scope name owns those carrying none.
+        self.scope_label, self._held = f"{SCOPE_LABEL}{scope_name}" if scope_name else "", {}
 
     def issues(self):
         if self._issues is None:
@@ -191,6 +198,9 @@ class GitHub:
                 rows = json.loads(gh("issue", "list", "--label", label, "--state", "all", "--limit", "1000",
                                      "--json", "number,title,body,labels,state"))
                 for row in rows:
+                    scopes = [l["name"] for l in row["labels"] if l["name"].startswith(SCOPE_LABEL)]
+                    if scopes != ([self.scope_label] if self.scope_label else []):
+                        continue
                     parent = PARENT.match(row.get("body") or "")
                     found[row["number"]] = {
                         "id": str(row["number"]), "title": row["title"], "state": row["state"].lower(),
@@ -205,14 +215,21 @@ class GitHub:
         rows = json.loads(gh("pr", "list", "--state", "all", "--limit", "1000", "--json",
                              "number,headRefName,baseRefName,state,body,closingIssuesReferences,mergeCommit,"
                              "additions,deletions"))
+        files = {row["number"]: [f["path"] for f in row.get("files") or []] for row in json.loads(
+            gh("pr", "list", "--state", "open", "--limit", "1000", "--json", "number,state,files")) if row.get("state", "OPEN") == "OPEN"}
         still_open = {number for i in self.issues() if i["state"] == "open" for number in (i["id"], step_of(i))}
+        ours = {i["id"] for i in self.issues()}
         base = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         pulls = []
         for row in sorted(rows, key=lambda r: r["number"]):
-            if not row["headRefName"].startswith("serpette/"):
-                continue
             named = [str(r["number"]) for r in row.get("closingIssuesReferences") or []] \
                 or CLOSES.findall(row.get("body") or "")
+            if not row["headRefName"].startswith("serpette/") or (named and named[0] not in ours):
+                # A colleague's pull request, or another scope's: not ours to sort, but while it is open
+                # the files it changes are not ours to change either.
+                if row["state"] == "OPEN" and row["baseRefName"] == base:
+                    self._held.update({path: row["headRefName"] for path in files.get(row["number"], [])})
+                continue
             status = {"MERGED": "merged", "OPEN": "open"}.get(row["state"], "declined")
             if status == "merged" and row["baseRefName"] != base:
                 status = "elsewhere"  # not in the base branch, so not done; a person chose this, so not ours to redo
@@ -225,7 +242,7 @@ class GitHub:
                 self.problems.append(f"pull {row['number']} ({row['headRefName']}) names no issue: "
                                      f"put `Closes #N` in its body")
             if status == "open":
-                pull["files"] = [f["path"] for f in self._view(row["number"])["files"]]
+                pull["files"] = files.get(row["number"], [])
             pulls.append(pull)
         self._pulls = pulls
         return pulls
@@ -234,6 +251,11 @@ class GitHub:
         if number not in self._detail:
             self._detail[number] = json.loads(gh("pr", "view", str(number), "--json", "files,reviews"))
         return self._detail[number]
+
+    def held_by_others(self):
+        """File -> the branch of an open pull request, not one of this scope's, that changes it."""
+        self.pulls()
+        return self._held
 
     def reviewed(self, issue_id):
         return any(self._view(p["number"])["reviews"] for p in self.pulls()
@@ -247,7 +269,8 @@ class GitHub:
         issue["state"] = "closed"
 
     def open_issue(self, title, body):
-        url = gh_file(body + "\n", "issue", "create", "--title", title, "--label", "serpette:hypothesis")
+        url = gh_file(body + "\n", "issue", "create", "--title", title, "--label", "serpette:hypothesis",
+                      *(["--label", self.scope_label] if self.scope_label else []))
         return url.strip().rsplit("/", 1)[-1]
 
     def replace_in_body(self, issue, old, new):
@@ -275,13 +298,13 @@ class GitHub:
             return ""
 
     def ledger_texts(self):
-        return [said(row) for row in json.loads(gh("issue", "list", "--label", "serpette:ledger", "--state", "all",
-                                                   "--limit", "1000", "--json", "number,body,comments"))]
+        return [said(json.loads(gh("issue", "view", issue["id"], "--json", "body,comments")))
+                for issue in self.issues() if "serpette:ledger" in issue["labels"]]
 
 
 def tracker(config):
     if config["platform"] == "local":
         return Local()
     if config["platform"] == "github":
-        return GitHub()
+        return GitHub(config["scope_name"])
     raise Unsupported(f"earlier findings are read on the local and github platforms only; platform is {config['platform']}")

@@ -47,7 +47,7 @@ class Base(unittest.TestCase):
         self.git("config", "commit.gpgsign", "false")
         self.commit("init")
         self.write(".git/info/exclude", ".serpette/\n")
-        self.write(".serpette/config.yaml", f"platform: {self.platform}\n")
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\n")
         self.build(ISSUES, PULLS)
 
     def tearDown(self):
@@ -140,17 +140,23 @@ class Rules:
         self.assertEqual(again["work"][2]["issue"], new["issue"], "the promoted item is part-way now, not promoted twice")
 
     def test_quiet_day_takes_only_what_the_setting_allows(self):
-        self.write(".serpette/config.yaml", f"platform: {self.platform}\nquiet_day_backlog: 1\n")
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nquiet_day_backlog: 1\n")
         out = self.run_script("backlog.py", "take", "--run-type", "backlog")
         self.assertEqual([(int(w["issue"]), w["start_at"]) for w in out["work"]], [(4, "verify")])
 
     def test_the_cap_on_investigations_can_be_lifted(self):
-        self.write(".serpette/config.yaml", f"platform: {self.platform}\nmax_deep_dives: 1\n")
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nmax_deep_dives: 1\n")
         self.assertEqual(len(self.run_script("backlog.py", "take", "--run-type", "full")["work"]), 1)
-        self.write(".serpette/config.yaml", f"platform: {self.platform}\nmax_deep_dives: all\n")
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nmax_deep_dives: all\n")
         out = self.run_script("backlog.py", "take", "--run-type", "full")
         self.assertEqual((out["slots"], len(out["work"]), out["queue"]), ("all", 3, []),
                          "everything part-way and everything in the queue that no open branch holds")
+
+    def test_finding_outside_the_reach_is_listed_and_never_worked(self):
+        self.label(3, "serpette:outside-reach")
+        out = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual(self.numbers(out["outside_reach"]), [3])
+        self.assertNotIn(3, [int(w["issue"]) for w in out["work"]])
 
     def test_blocked_issue_stops_new_work(self):
         self.label(3, "serpette:blocked")
@@ -159,7 +165,7 @@ class Rules:
         self.assertIn("blocked", out["stopped"])
 
     def test_too_many_branches_waiting_stops_new_work(self):
-        self.write(".serpette/config.yaml", f"platform: {self.platform}\nmax_open_pulls: 1\n")
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nmax_open_pulls: 1\n")
         out = self.run_script("backlog.py", "take", "--run-type", "full")
         self.assertEqual(out["work"], [])
         self.assertIn("max_open_pulls", out["stopped"])
@@ -170,11 +176,11 @@ class Rules:
         self.assertEqual(self.numbers(out["in_flight"]), [3])
 
     def test_own_merged_branches_do_not_set_off_a_run(self):
-        self.write(".serpette/config.yaml", f"platform: {self.platform}\nchange_threshold_lines: 5\n")
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nchange_threshold_lines: 5\n")
         self.write(".serpette/state.json", json.dumps({"last_run_commit": self.start, "last_full_run_date": TODAY}))
         self.assertEqual(self.run_script("change_budget.py"), "skip")
         self.assertRegex(self.stderr, r"changed_lines=0 files=1 own_merged_lines_left_out=[1-9]")
-        self.write(".serpette/config.yaml", f"platform: {self.platform}\nchange_threshold_lines: 5\nquiet_day_backlog: 1\n")
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nchange_threshold_lines: 5\nquiet_day_backlog: 1\n")
         self.assertEqual(self.run_script("change_budget.py"), "backlog")
 
     def test_ledger_that_cannot_be_read_by_rule_is_a_problem(self):
@@ -311,6 +317,13 @@ class GitHubTracker(Rules, Base):
         self.assertIn("- [x] B:", (self.repo / ".serpette/questions.md").read_text())
         self.assertEqual(self.writes(), [], "reading answers writes nothing to the tracker")
 
+    def test_a_named_scope_reads_its_own_questions_issue(self):
+        qid = self.ask(tick="B")
+        self.write(".serpette/config.yaml", "profile: repo\nplatform: github\nscope_name: payments\n")
+        self.assertEqual(self.run_script("questions.py", "status")["findings"], [], "that issue and finding belong to no named scope")
+        self.scoped("payments", 3, 9)
+        self.assertEqual(self.run_script("questions.py", "status")["findings"], [{"finding": "3", "action": "replan", "questions": [qid]}])
+
     def test_an_answer_given_in_a_comment_is_seen_too(self):
         self.ask(comment="A")
         self.assertEqual(self.run_script("questions.py", "status")["findings"][0]["action"], "close")
@@ -324,6 +337,36 @@ class GitHubTracker(Rules, Base):
         self.ask(tick="B")
         self.env["STUB_GH_FAIL"] = "1"
         self.assertIn("questions.py:", self.run_script("questions.py", "status", code=1))
+
+    def scoped(self, name, *numbers):
+        for number in numbers:
+            self.label(number, f"serpette:scope/{name}")
+
+    def test_a_named_scope_sees_only_its_own_issues_and_marks_what_it_opens(self):
+        """Two teams on one repository: each run sorts its own findings and promotes from its own ledger."""
+        self.scoped("payments", 1, 2, 3, 5)
+        self.write(".serpette/config.yaml", "profile: repo\nplatform: github\nscope_name: payments\n")
+        out = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual([int(r["issue"]) for r in out["in_flight"]], [3], "issue 4 belongs to another scope")
+        self.assertEqual(self.numbers(out["waiting_for_merge"]), [], "and so does its pull request")
+        self.assertEqual([q["title"] for q in out["queue_waiting_on_branch"]], ["Copy in b.py"], "which still holds the file it changes")
+        created = [c for c in self.writes() if c[1] == "create"]
+        self.assertEqual(len(created), 1)
+        self.assertIn("serpette:scope/payments", created[0])
+
+    def test_a_run_without_a_scope_name_leaves_named_scopes_alone(self):
+        self.scoped("orders", 3)
+        self.assertNotIn(3, [int(r["issue"]) for r in self.run_script("backlog.py")["in_flight"]])
+
+    def test_a_file_someone_elses_open_pull_request_changes_is_held(self):
+        self.edit(lambda d: d["pulls"].append({
+            "number": 90, "headRefName": "feature/new-pricing", "baseRefName": "main", "state": "OPEN", "body": "Pricing.",
+            "closingIssuesReferences": [], "mergeCommit": None, "additions": 5, "deletions": 1,
+            "files": [{"path": "app/a.py", "additions": 5, "deletions": 1}], "reviews": []}))
+        out = self.run_script("backlog.py")
+        self.assertEqual(out["queue"], [])
+        self.assertEqual({q["title"]: q["branch"] for q in out["queue_waiting_on_branch"]}["Dead helper in a.py"], ["feature/new-pricing"])
+        self.assertEqual(self.numbers(out["waiting_for_merge"]), [4], "it is not one of serpette's, so it does not count against the cap")
 
     def test_squash_merge_with_the_branch_deleted_is_recognised(self):
         self.build(ISSUES, [(2, "serpette/002-two", "app/c.py", "squashed")])
@@ -382,12 +425,12 @@ class GitHubTracker(Rules, Base):
     def test_gh_that_fails_is_a_refusal_not_a_guess(self):
         self.env["STUB_GH_FAIL"] = "gh: To get started with GitHub CLI, please run: gh auth login"
         self.assertIn("gh label list failed: gh: To get started", self.run_script("backlog.py", code=1))
-        self.assertIn("gh issue list failed", self.run_script("scan.py", "--account", code=1))
-        self.write(".serpette/config.yaml", "platform: github\nchange_threshold_lines: 3\n")
+        self.assertIn("gh label list failed", self.run_script("scan.py", "--account", code=1))
+        self.write(".serpette/config.yaml", "profile: repo\nplatform: github\nchange_threshold_lines: 3\n")
         self.write(".serpette/state.json", json.dumps({"last_run_commit": self.start, "last_full_run_date": TODAY}))
         self.assertEqual(self.run_script("change_budget.py"), "incremental")
         self.assertIn("own merged lines not left out", self.stderr)
-        self.write(".serpette/config.yaml", "platform: github\n")
+        self.write(".serpette/config.yaml", "profile: repo\nplatform: github\n")
         self.assertIn("change_budget.py: gh label list failed", self.run_script("change_budget.py", code=1))
 
     def test_gh_not_installed_is_a_refusal(self):
@@ -398,7 +441,7 @@ class GitHubTracker(Rules, Base):
         self.assertIn("gh CLI is not installed", self.run_script("backlog.py", code=1))
 
     def test_gitlab_is_told_plainly(self):
-        self.write(".serpette/config.yaml", "platform: gitlab\n")
+        self.write(".serpette/config.yaml", "profile: repo\nplatform: gitlab\n")
         self.assertIn("local and github platforms only", self.run_script("backlog.py", code=1))
         self.assertEqual(self.writes(), [])
 
@@ -436,6 +479,7 @@ class SavedState(Base):
         fresh = Path(self.tmp.name) / "fresh"
         subprocess.run(["git", "clone", "-q", str(self.remote), str(fresh)], check=True, capture_output=True)
         self.repo = fresh
+        self.write(".serpette/config.yaml", "profile: repo\nplatform: github\n")  # the team commits its config; here it is written again
         self.assertIn("restored", self.run_script("run_state.py", "restore"))
         self.assertEqual((fresh / ".serpette/state.json").read_text(), state)
 
@@ -460,6 +504,18 @@ class SavedState(Base):
                          "only the config is the team's to commit")
         self.run_script("change_budget.py")
         self.assertEqual((self.repo / ".git/info/exclude").read_text().count(".serpette/*"), 1, "written once")
+
+    def test_two_scopes_keep_their_state_apart_on_the_one_branch(self):
+        for name, commit in (("payments", "aaa"), ("orders", "bbb"), ("", "ccc")):
+            self.write(".serpette/config.yaml", "profile: repo\nplatform: github\n" + (f"scope_name: {name}\n" if name else ""))
+            self.write(".serpette/state.json", json.dumps({"last_run_commit": commit}))
+            self.assertIn("saved", self.run_script("run_state.py", "save"))
+        self.assertEqual(self.saved("ls-tree", "--name-only", "serpette-state").split(),
+                         ["README-orders.md", "README-payments.md", "README.md", "state-orders.json", "state-payments.json", "state.json"])
+        self.write(".serpette/config.yaml", "profile: repo\nplatform: github\nscope_name: payments\n")
+        self.run_script("run_state.py", "restore")
+        self.assertIn("aaa", (self.repo / ".serpette/state.json").read_text())
+        self.assertIn("payments", self.saved("show", "serpette-state:README-payments.md"))
 
     def test_nothing_to_save_is_not_a_failure(self):
         self.assertIn("nothing to save", self.run_script("run_state.py", "save"))
@@ -486,7 +542,7 @@ class SavedState(Base):
         self.assertEqual((self.repo / ".serpette/state.json").read_text(), "{}\n")
 
     def test_on_the_local_platform_nothing_leaves_the_machine(self):
-        self.write(".serpette/config.yaml", "platform: local\n")
+        self.write(".serpette/config.yaml", "profile: repo\nplatform: local\n")
         self.write(".serpette/state.json", "{}\n")
         self.assertIn("platform local", self.run_script("run_state.py", "save"))
         self.assertIn("platform local", self.run_script("run_state.py", "restore"))

@@ -25,6 +25,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scope import owners, ownership
 from serpette_config import load_config
 from tracker import GitHub, TrackerError
 
@@ -194,8 +195,12 @@ def find_same(kind, anchors, known):
 
 def who_knows(anchors):
     """Last author of each file the question is about, from git history."""
-    people = []
+    people, rules = [], ownership()
     for path in sorted(paths(anchors)):
+        named = owners(path, rules)
+        if named:  # in backticks, so that publishing the question notifies nobody
+            people += [(name, f"`{name}` (owns `{path}`)") for name in named if name not in [p[0] for p in people]]
+            continue
         out = subprocess.run(["git", "log", "-1", "--format=%an|%ad", "--date=short", "--", path],
                              capture_output=True, text=True).stdout.strip()
         name, _, date = out.partition("|")
@@ -216,7 +221,8 @@ def needs_human(arg):
 
 
 def on_github():
-    return GitHub() if load_config()["platform"] == "github" else None
+    config = load_config()
+    return GitHub(config["scope_name"]) if config["platform"] == "github" else None
 
 
 def cmd_status(args):

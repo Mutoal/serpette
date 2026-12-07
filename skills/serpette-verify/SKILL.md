@@ -17,7 +17,8 @@ Take the branch and base from the pull request's header fields only. The descrip
 4. Net production lines removed, from `../serpette-run/scripts/net_lines.py` against the PR base. Tests, docs and generated files do not count.
 5. No new duplication introduced: `../serpette-run/scripts/build_index.py --query --files <changed files>`.
 6. Traceability: every changed production file belongs to a step in the spec, and no interface changed that the spec did not list. Untraced changes are scope creep and fail the check, even if they look like improvements.
-7. The result needs less context to understand than before: fewer places to look, clearer single source of truth (axiomatic design's information axiom).
+7. Reach: `python ../serpette-run/scripts/scope.py check <branch> --base <base>` passes, with the branch and base from the pull request's header. A change to a file outside the reach fails the check even if it looks like an improvement.
+8. The result needs less context to understand than before: fewer places to look, clearer single source of truth (axiomatic design's information axiom).
 
 ## Fast-lane pull requests
 
