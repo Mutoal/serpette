@@ -91,6 +91,8 @@ The repository follows the open Agent Plugins layout (`plugin.json` and `skills/
 
 ## Configure
 
+Upgrading from 0.1.0? A run now stops until it is set up; see [CHANGELOG.md](CHANGELOG.md).
+
 Set serpette up before the first run: ask your agent to set serpette up (the `serpette-settings` skill). It looks at the repository, asks who runs serpette, where findings go and whether to propose changes or only report, each with a recommended answer, and writes `.serpette/config.yaml`. Commit that file. A run on a repository that has not been set up stops before it costs anything.
 
 | `profile` | Reads | May change | For |

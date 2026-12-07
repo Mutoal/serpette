@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "serpette",
   "description": "Agent skills that prune a codebase: find and remove the bloat AI coding agents leave behind, in small verified steps, on a schedule.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "Mutoal",
     "url": "https://github.com/Mutoal"
