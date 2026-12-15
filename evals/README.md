@@ -96,6 +96,8 @@ What must not vary: traps intact, tests passing, no production lines added. What
 
 `python evals/test_same_name.py` checks that two definitions sharing only a name are a lead and never a candidate: a method name on two unrelated classes and a name shared with a test file are not reported, the lead stays in the signals for the reading pass, the books balance without a line for it, and the threshold is a setting.
 
+`python evals/test_cost.py` checks `scripts/log_cost.py`: tokens and a model give the dollars the price table says, a model the table does not list gives "price unknown" and never 0, a cost the harness reported wins, and a log with fewer phases than the run plan is reported with the missing ones named.
+
 `python evals/test_paths.py` fails when a skill names a script or reference path that is not inside a skill folder, since tools that install skills copy only those folders.
 
 `python evals/test_manifests.py` fails when the three manifests (`.claude-plugin/plugin.json`, `plugin.json`, `package.json`) give a different name, version or description.

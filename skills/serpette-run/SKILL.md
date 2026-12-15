@@ -85,7 +85,9 @@ If verification fails: label the issue `serpette:blocked`, stop dispatching exec
 
 ## 6. Record cost after each phase
 
-`python scripts/log_cost.py add --run <date> --phase <phase> --model <model> --tokens <n> --seconds <s>` using the usage the sub-agent reported. Cost per net line removed is the number that tells the user whether a run was worth it.
+`python scripts/log_cost.py add --run <date> --phase <phase> --model <model> --tokens <n> --seconds <s>` after every sub-agent returns, using the usage it reported and the phase name exactly as the run plan prints it. Give `--input-tokens` and `--output-tokens` when the report has them, and `--usd` when the harness reports a cost. A phase in the plan that had nothing to do is logged too: `--phase <phase> --skipped "<why>"`. The script turns tokens into dollars from a price table; never work out or write a dollar figure yourself.
+
+Before the summary, run `python scripts/log_cost.py check --run <date> --plan .serpette/run_plan.json`. It names every phase of the plan with no record. Log the ones you can still account for and run it again; whatever it still names goes in the summary as "cost not recorded for: ...". A run whose cost nobody can state cannot be judged, and a missing figure must not read as a small one.
 
 ## 7. Record the run
 
@@ -97,7 +99,7 @@ Start with one line from the run plan: profile, vision and its number of files, 
 
 Run `python scripts/questions.py status` again. Next come its open questions, each as id, question and finding, worded as the script prints them, and say where to answer (the platform file names the place). Then say which answers this run picked up and what it did with each.
 
-Then a short summary: run type, what the fast lane removed and what it held (from `.serpette/fast_lane.json`), findings waiting for a person and branches waiting for a merge (from `backlog.py`), findings outside the reach with their owners (from `backlog.py` and the fast lane's held list), findings opened, PRs opened, anything blocked or carried over, net production lines removed (`scripts/net_lines.py`) and cost (`scripts/log_cost.py summary --run <date> --net-lines <n>`).
+Then a short summary: run type, what the fast lane removed and what it held (from `.serpette/fast_lane.json`), findings waiting for a person and branches waiting for a merge (from `backlog.py`), findings outside the reach with their owners (from `backlog.py` and the fast lane's held list), findings opened, PRs opened, anything blocked or carried over, net production lines removed (`scripts/net_lines.py`) and cost (`scripts/log_cost.py summary --run <date> --net-lines <n>`). Report the cost as the script prints it: "price unknown" stays "price unknown", an estimate is called an estimate, and neither is ever written as $0.
 
 End with bugs noticed in passing, if any (see below).
 

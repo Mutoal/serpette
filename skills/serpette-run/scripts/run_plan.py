@@ -3,6 +3,7 @@
 
 The orchestrator follows this output instead of working the order, models and
 limits out for itself, so two runs with the same config are set up the same way.
+The plan is also written to .serpette/run_plan.json, which log_cost.py check reads.
 Run from the root of the target repository. With --run-type backlog the scan and
 triage phases are left out: a backlog run works on findings earlier runs already made.
 """
@@ -44,7 +45,7 @@ def main():
     allowed = ACTIONS.get(config["action"])
     count = lambda files: "all" if files is None else len(files)  # noqa: E731
     lane = "off" if str(config["fast_lane"]).lower() in ("off", "false", "no", "0") else "on"
-    print(json.dumps({
+    plan = json.dumps({
         "scripts": str(Path(__file__).resolve().parent),
         "platform": config["platform"],
         "profile": config["profile"], "vision": config["vision"], "action": config["action"],
@@ -61,7 +62,10 @@ def main():
                    if (lane == "on" or not phase.startswith("fast-lane")) and (allowed is None or phase in allowed)
                    # a backlog run has no fresh scan, so nothing that depends on one
                    and not (backlog and (phase in ("scan", "triage") or phase.startswith("fast-lane")))],
-    }, indent=2))
+    }, indent=2)
+    Path(".serpette").mkdir(exist_ok=True)
+    Path(".serpette/run_plan.json").write_text(plan + "\n")  # log_cost.py check compares the cost log with it
+    print(plan)
 
 
 if __name__ == "__main__":

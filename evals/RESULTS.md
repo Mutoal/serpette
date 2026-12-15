@@ -472,3 +472,9 @@ The four leads are the two pass-through pairs between the repository and the ser
 On a 66,000-line FastAPI and React application the old rule gave up to 278 same-name pairs. The new one reports 17: 9 leads and 8 candidates, of which 3 are identical short functions.
 
 Not measured: a full run with a model. The change removes candidates and adds none, so the spread of a run can only be affected through which candidates fill the three slots.
+
+## 2026-12-15: the cost log has prices, and a short log is reported (#23)
+
+Earlier sections record that the cost log gave $0 and that tokens logged over three identical runs were 603,180, 35,415 and 0. `log_cost.py` now prices each call from `references/prices.json` and says "price unknown" for a model the table does not list. `run_plan.py` writes the plan to `.serpette/run_plan.json`, and `log_cost.py check` names each phase of it with no record. `python evals/test_cost.py` checks both (10 checks, no model).
+
+Not measured: a full run comparing the logged total with the cost the harness reports. The ticket asks for the two to be within 15%. A sub-agent's usage report gives one token total, which the script prices at the input rate and marks as an estimate; how far that is from the billed cost is unknown until a run is recorded here.

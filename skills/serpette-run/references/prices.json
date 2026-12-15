@@ -1,0 +1,10 @@
+{
+  "read": "2026-11-03",
+  "note": "A snapshot of Anthropic's first-party API list prices in US dollars per million tokens, read on the date above. Prices change and other providers charge differently: edit the numbers and the date here, or pass --usd to log_cost.py add, which always wins. A model that is not listed is reported as 'price unknown', never as 0.",
+  "usd_per_million_tokens": {
+    "haiku": {"input": 0.10, "output": 0.50},
+    "sonnet": {"input": 2.00, "output": 10.00},
+    "opus": {"input": 4.00, "output": 20.00},
+    "fable": {"input": 8.00, "output": 40.00}
+  }
+}
