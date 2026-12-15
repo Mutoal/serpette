@@ -24,9 +24,9 @@ Answer:
 
 A person answers by ticking one box or writing after `Answer:`. On an issue they can also comment `Q-0c8b1e: B`, or `Q-0c8b1e:` followed by a sentence.
 
-## Asking (plan phase only)
+## Asking (the planner only)
 
-The planner asks, because it runs one finding at a time and knows exactly which steps wait. Ask only what the repository cannot answer; if git history, a decision record or a config file settles it, it is not a question. One question per decision. A choice that only arises under one option (restate past reports or not) is part of that decision: put it in the option's wording, not in a second question.
+The planner asks, because it runs one finding at a time and knows exactly which steps wait. In a run that plans nothing (`action` is `report` or `safe`) it still asks, in the `ask` phase, and writes no plan: a person can then answer before any run changes code. Ask only what the repository cannot answer; if git history, a decision record or a config file settles it, it is not a question. One question per decision. A choice that only arises under one option (restate past reports or not) is part of that decision: put it in the option's wording, not in a second question.
 
 Pick the first kind that fits:
 
@@ -59,7 +59,11 @@ The script answers one of:
 | `close` | Every answer says to leave the code as it is | Close the finding as `serpette:rejected`, quoting the answer and the question id |
 | `replan` | Every question is answered and at least one lets the fix proceed | Send the finding to the planner with the answers. The planner rewrites the plan for the chosen option and removes `serpette:needs-human`; the finding then goes on to specify like any other |
 
-`needs_human_without_question` lists waiting findings nobody has been asked about; send those to the planner too. If the script refuses the file as malformed, leave it alone, add no questions this run, and put the script's message at the top of the summary so a person can repair it.
+`needs_human_without_question` lists waiting findings nobody has been asked about; send those to the planner too (in a run that plans nothing, for its `ask` phase). If the script refuses the file as malformed, leave it alone, add no questions this run, and put the script's message at the top of the summary so a person can repair it.
+
+## Publishing (end of every run)
+
+`python ../serpette-run/scripts/questions.py publish` puts the list where people answer it: on GitHub it takes in any answer given since the last read, then writes the file into the questions issue, opening the issue when the list has its first question. On the local platform the file is the list and nothing is copied. It prints where to answer (`answer_in`).
 
 ## Recording answers (docs-sync)
 

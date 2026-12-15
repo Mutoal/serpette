@@ -389,6 +389,20 @@ def cmd_pull(args):
     print(json.dumps(take(theirs, lines), indent=2))
 
 
+def cmd_publish(args):
+    """Put the list where people answer it. Answers given since the last read are taken in first, so none is overwritten."""
+    where = on_github()
+    if where:
+        published = where.questions()
+        if published:
+            take(parse(published[0]), "\n".join(published[1]).splitlines())
+    questions = load()
+    waiting = sum(1 for q in questions if state(q) != "answered")
+    issue = where.publish_questions(FILE.read_text()) if where and questions else None
+    print(json.dumps({"questions": len(questions), "open": waiting, "file": str(FILE),
+                      "issue": issue, "answer_in": f"issue #{issue}" if issue else str(FILE)}, indent=2))
+
+
 def main():
     today = datetime.date.today().isoformat()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -412,9 +426,10 @@ def main():
     p = sub.add_parser("pull")
     p.add_argument("--body", help="file holding the body of the questions issue; on github, read from the issue when left out")
     p.add_argument("--comments", help="file holding the text of its comments")
+    sub.add_parser("publish")
     args = parser.parse_args()
     try:
-        {"status": cmd_status, "add": cmd_add, "records": cmd_records, "pull": cmd_pull}[args.command](args)
+        {"status": cmd_status, "add": cmd_add, "records": cmd_records, "pull": cmd_pull, "publish": cmd_publish}[args.command](args)
     except Malformed as problem:
         print(f"refused: {FILE} is malformed; nothing was changed.\n{problem}", file=sys.stderr)
         sys.exit(2)

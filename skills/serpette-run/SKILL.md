@@ -63,6 +63,7 @@ Separation is what makes the result trustworthy: nobody grades their own work. G
 | fast-lane execute, verify | as execute and verify below |
 | triage | signals file, findings ledger, `.serpette/fast_lane.json` |
 | investigate | one work item: a ledger queue item (its number and text), or an issue number when the work list gives one |
+| ask | one confirmed issue labelled `serpette:needs-human`, and that the phase is `ask` |
 | plan | one confirmed issue |
 | specify | one planned issue |
 | execute | one specified issue |
@@ -95,7 +96,7 @@ Then run `python scripts/log_cost.py check --run <date> --plan .serpette/run_pla
 
 ## 7. Record the run
 
-`python scripts/change_budget.py --record backlog|incremental|full`, then `python scripts/run_state.py save`. The save also writes the scoreboard: what serpette has done for this repository so far (pull requests merged, rules given one definition, questions answered, findings confirmed and rejected, net lines, cost), counted by `scripts/scoreboard.py` from the tracker, git and the cost log. It is on the `serpette-state` branch's page, or in `.serpette/scoreboard.md` on the local platform. Say where it is at the end of the summary and do not retype or recompute its numbers. If the save fails, say so in the summary with its message: the run stands, but the next one will not know about it. Every investigated item must have a verdict recorded with `backlog.py resolve` by now, so the next run does not take it again.
+`python scripts/questions.py publish`, so the questions are where people answer them; then `python scripts/change_budget.py --record backlog|incremental|full`, then `python scripts/run_state.py save`. The save also writes the scoreboard: what serpette has done for this repository so far (pull requests merged, rules given one definition, questions answered, findings confirmed and rejected, net lines, cost), counted by `scripts/scoreboard.py` from the tracker, git and the cost log. It is on the `serpette-state` branch's page, or in `.serpette/scoreboard.md` on the local platform. Say where it is at the end of the summary and do not retype or recompute its numbers. If the save fails, say so in the summary with its message: the run stands, but the next one will not know about it. Every investigated item must have a verdict recorded with `backlog.py resolve` by now, so the next run does not take it again.
 
 ## Output
 
@@ -103,7 +104,7 @@ Start with one line from the run plan: profile, vision and its number of files, 
 
 When the plan has a `next` line (the run only reports), end the summary with it, worded as the plan prints it. When a person is in the conversation, offer to make that change with the `serpette-settings` skill; do not make it unasked, because it is the step from a report to pull requests in their repository.
 
-Run `python scripts/questions.py status` again. Next come its open questions, each as id, question and finding, worded as the script prints them, and say where to answer (the platform file names the place). Then say which answers this run picked up and what it did with each.
+Run `python scripts/questions.py status` again. Next come its open questions, each as id, question and finding, worded as the script prints them, and say where to answer (`answer_in`, as `questions.py publish` printed it). Then say which answers this run picked up and what it did with each.
 
 Then a short summary: run type, what the fast lane removed and what it held (from `.serpette/fast_lane.json`), findings waiting for a person and branches waiting for a merge (from `backlog.py`), findings outside the reach with their owners (from `backlog.py` and the fast lane's held list), findings confirmed (the issues opened) and findings rejected (the ledger lines added), PRs opened, anything blocked or carried over, net production lines removed (`scripts/net_lines.py`) and cost (`scripts/log_cost.py summary --run <date> --net-lines <n>`). Report the cost as the script prints it: "price unknown" stays "price unknown", an estimate is called an estimate, and neither is ever written as $0.
 

@@ -16,7 +16,9 @@ from serpette_config import OFFER, load_config, require_setup
 from tracker import SCOPE_LABEL
 
 # What a run may do decides which phases it has. `safe` makes only the removals a script has proved.
-REPORT = ["scan", "triage", "investigate"]
+# A run that plans nothing still asks: a finding that waits for a person with no question put to anyone
+# waits for nothing. In a full run the plan phase asks, so `ask` is only in the others.
+REPORT = ["scan", "triage", "investigate", "ask"]
 ACTIONS = {"report": REPORT, "safe": REPORT + ["fast-lane specify", "fast-lane execute", "fast-lane verify"]}
 
 PHASES = [
@@ -26,6 +28,7 @@ PHASES = [
     ("fast-lane verify", "serpette-verifier", "a fresh agent; finish one group before starting the next, and all groups before triage"),
     ("triage", "serpette-triager", "once"),
     ("investigate", "serpette-investigator", "once per hypothesis; these may run in parallel"),
+    ("ask", "serpette-planner", "once per finding questions.py status lists under needs_human_without_question, one at a time: questions only, no plan"),
     ("plan", "serpette-planner", "once per confirmed finding and once per finding that questions.py status marks replan, one at a time"),
     ("specify", "serpette-specifier", "once per planned issue that is not labelled serpette:needs-human"),
     ("execute", "serpette-implementer", "once per specified issue"),
@@ -57,10 +60,10 @@ def main():
         "fast_lane_max_lines": config["fast_lane_max_lines"],
         "lenses": config["lenses"],
         **({"next": OFFER} if config["action"] == "report" else {}),
-        "phases": [{"phase": phase, "agent": agent, "model": config["models"].get(phase.replace(" ", "-"), config["models"].get(phase.split()[-1], "sonnet")),
+        "phases": [{"phase": phase, "agent": agent, "model": config["models"].get(phase.replace(" ", "-"), config["models"].get({"ask": "plan"}.get(phase, phase.split()[-1]), "sonnet")),
                     "when": when}
                    for phase, agent, when in PHASES
-                   if (lane == "on" or not phase.startswith("fast-lane")) and (allowed is None or phase in allowed)
+                   if (lane == "on" or not phase.startswith("fast-lane")) and (phase != "ask" if allowed is None else phase in allowed)
                    # a backlog run has no fresh scan, so nothing that depends on one
                    and not (backlog and (phase in ("scan", "triage") or phase.startswith("fast-lane")))],
     }, indent=2)

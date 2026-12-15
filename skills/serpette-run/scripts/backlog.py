@@ -175,7 +175,7 @@ def survey(write):
     out["rejected"] = [{"issue": i["id"], "title": i.get("title", "")} for i in issues if "serpette:rejected" in i["labels"]]
 
     # A finding that waits for a person, has no plan yet and has put no question to anyone waits for nothing:
-    # a run that only reported leaves them so. They are planned first, which is where the question gets asked.
+    # a run whose `ask` phase did not reach them leaves them so. They are planned first, which is where the question gets asked.
     asked = asked_about(where)
     parents = {i.get("parent") for i in issues}
     unasked = set() if asked is None else {

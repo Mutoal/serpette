@@ -560,6 +560,22 @@ class GitHubTracker(Rules, Base):
         self.assertIn("- [x] B:", (self.repo / ".serpette/questions.md").read_text())
         self.assertEqual(self.writes(), [], "reading answers writes nothing to the tracker")
 
+    def test_publishing_opens_the_questions_issue_once_and_keeps_an_answer_given_meanwhile(self):
+        self.assertIsNone(self.run_script("questions.py", "publish")["issue"], "no question, no issue")
+        self.assertEqual(self.writes(), [])
+        self.label(3, "serpette:needs-human")
+        qid = self.run_script("questions.py", "add", "--kind", "intended", "--about", "app/a.py#a", "--finding", "3",
+                              "--why", "The fix waits on this.", "--question", "Is a() meant to return 1?")["id"]
+        out = self.run_script("questions.py", "publish")
+        self.assertEqual((out["open"], out["answer_in"]), (1, f"issue #{out['issue']}"))
+        self.assertIn(qid, self.issue(int(out["issue"]))["text"])
+        self.assertIn("serpette:questions", self.issue(int(out["issue"]))["labels"])
+        self.assertEqual(self.run_script("questions.py", "status")["findings"][0]["action"], "wait")
+        self.edit(lambda d: [i.update(body=i["body"].replace("- [ ] B:", "- [x] B:")) for i in d["issues"] if i["number"] == int(out["issue"])])
+        again = self.run_script("questions.py", "publish")
+        self.assertEqual((again["issue"], again["open"]), (out["issue"], 0), "the same issue, and the tick is not written over")
+        self.assertIn("- [x] B:", self.issue(int(out["issue"]))["text"])
+
     def test_a_named_scope_reads_its_own_questions_issue(self):
         qid = self.ask(tick="B")
         self.write(".serpette/config.yaml", "profile: repo\nplatform: github\nscope_name: payments\n")
