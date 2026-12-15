@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The scan runs vulture through `uvx` when `pipx` is missing or fails, so a machine that has uv and no pipx still gets its unused Python code checked.
+
 ## 0.2.0
 
 ### Upgrading from 0.1.0

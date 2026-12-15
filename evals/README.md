@@ -69,6 +69,8 @@ python evals/test_fast_lane.py /tmp/shelfview-lane    # builds the repo, runs th
 
 It also checks the switch, the cap, the keep list, that a second run writes the same file, and that `--check` passes a correct branch and fails one that adds a line or deletes a trap. The date is pinned to 2026-12-03; with the real clock, `order_totals.py` stops being new on 2026-12-16.
 
+`python evals/test_scan_tools.py` checks, with no outside tool, that the scan runs vulture through pipx first and through uvx when pipx is missing or fails.
+
 ## Measure the spread, not one run
 
 The same skills on the same repo do not give the same run twice. Build several copies, run each, and compare the records:

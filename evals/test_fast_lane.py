@@ -3,7 +3,7 @@
 
   test_fast_lane.py WORKDIR     WORKDIR must not exist; the fixture repo is built there
 
-Needs knip and vulture to be reachable (npx, pipx), as scan.py does. The date is pinned
+Needs knip and vulture to be reachable (npx, and pipx or uvx), as scan.py does. The date is pinned
 to the day after the fixture's last commit so the age rule gives the same answer on any day.
 """
 import json
