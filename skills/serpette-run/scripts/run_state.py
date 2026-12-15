@@ -100,7 +100,7 @@ def save_local():
     if STATE.exists():
         counted()
     text = "# serpette: so far\n\nCounted by script from the tracker, git and the cost log. \"not recorded\" means nobody counted, not zero.\n\n" \
-        + scoreboard.render(scoreboard.collect())
+        + scoreboard.text()
     target = STATE.parent / "scoreboard.md"
     if not target.exists() or target.read_text() != text:
         STATE.parent.mkdir(exist_ok=True)
@@ -114,7 +114,7 @@ def save(remote, scope_name):
         return
     state = counted()
     blob = must("hash-object", "-w", str(STATE))
-    readme = must("hash-object", "-w", "--stdin", feed=page(state, scope_name, scoreboard.render(scoreboard.collect())))
+    readme = must("hash-object", "-w", "--stdin", feed=page(state, scope_name, scoreboard.text()))
     parent = fetch(remote)
     mine = dict(zip(names(scope_name), (blob, readme)))
     kept = [row for row in (must("ls-tree", parent).splitlines() if parent else []) if row.split("\t")[1] not in mine]

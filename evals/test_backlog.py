@@ -362,6 +362,8 @@ class LocalTracker(Rules, Base):
         self.run_script("log_cost.py", "add", "--run", "r2", "--phase", "plan", "--model", "some-other-model", "--tokens", "5")
         self.run_script("run_state.py", "save")
         self.assertIn("| Cost | price unknown for 1 of 2 calls; $2.00 for the rest |", (self.repo / ".serpette/scoreboard.md").read_text())
+        self.run_script("run_state.py", "save")
+        self.assertIn("for 1 of 2 calls", (self.repo / ".serpette/scoreboard.md").read_text(), "records sharing a second are counted once each")
 
     def issue(self, number):
         text = next((self.repo / ".serpette/issues").glob(f"{number:03d}-*.md")).read_text()

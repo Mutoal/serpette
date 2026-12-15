@@ -40,7 +40,16 @@ def fold_cost(state):
     """Add cost-log records newer than the last one counted to the state's running total. Returns the state."""
     rows = log_cost.rows_of(None)
     cost = state.get("cost") or {"usd": 0.0, "tokens": 0, "calls": 0, "unpriced_calls": 0, "through": ""}
-    for row in sorted((r for r in rows if not r.get("skipped") and r["time"] > cost["through"]), key=lambda r: r["time"]):
+    # Times are whole seconds, so several records can share the last one counted: remember how many of them were.
+    seen_at_through = cost.get("at_through", 1 if cost["through"] else 0)
+    for row in sorted((r for r in rows if not r.get("skipped") and r["time"] >= cost["through"]), key=lambda r: r["time"]):
+        if row["time"] == cost["through"]:
+            if seen_at_through:
+                seen_at_through -= 1
+                continue
+            cost["at_through"] = cost.get("at_through", 1) + 1
+        else:
+            cost["at_through"] = 1
         dollars, _ = log_cost.price(row)
         cost["tokens"] += row.get("tokens") or 0
         cost["calls"] += 1
@@ -144,6 +153,16 @@ def render(board):
             ("Cost", spent),
             ("Since", board["since"] or MISSING)]
     return "\n".join(["| | |", "| --- | --- |"] + [f"| {name} | {value} |" for name, value in rows]) + "\n"
+
+
+def text():
+    """The scoreboard, for a caller that must not fail because of it: saving the run state matters more."""
+    try:
+        return render(collect())
+    except Exception as problem:  # noqa: BLE001
+        print(f"scoreboard.py: could not count ({problem}); every line says {MISSING}", file=sys.stderr)
+        return render(dict.fromkeys(["merged", "opened", "rules", "rules_unknown", "answered", "asked", "confirmed", "rejected",
+                                     "net", "cost", "since"]))
 
 
 def main():
