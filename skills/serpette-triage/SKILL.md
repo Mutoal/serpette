@@ -62,7 +62,7 @@ Each candidate marked `investigate` becomes an issue labelled `serpette:hypothes
 
 ## Account for every signal
 
-A signal that ends up nowhere is lost without a trace, and nobody can tell a decision from an oversight. So every signal in `.serpette/signals.json` gets exactly one disposition, even the dull ones. Write the ids of the signals behind each hypothesis issue and each ledger item into that issue's text (a line `Signals: S-1a2b3c4d S-5e6f7a8b`), so a later run can match them. Then write `.serpette/dispositions.txt`, one line per signal, in one of three forms:
+A signal that ends up nowhere is lost without a trace, and nobody can tell a decision from an oversight. So every signal in `.serpette/signals.json` gets exactly one disposition, even the dull ones. The one exception is a signal marked `"lead": true`: the script never ranks it as a candidate and asks for no line for it. Write the ids of the signals behind each hypothesis issue and each ledger item into that issue's text (a line `Signals: S-1a2b3c4d S-5e6f7a8b`), so a later run can match them. Then write `.serpette/dispositions.txt`, one line per signal, in one of three forms:
 
 ```
 S-1a2b3c4d issue 4

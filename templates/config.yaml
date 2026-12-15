@@ -25,6 +25,10 @@ owner: []
 touched_days: 30
 max_neighbours: 20
 
+# Two definitions that share a name and less than this percent of their body are a lead for the reading
+# pass, not a candidate to investigate.
+same_name_min_similarity: 30
+
 # Lines changed since the last run below which the run is skipped and carried over.
 change_threshold_lines: 200
 

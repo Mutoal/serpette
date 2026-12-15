@@ -44,7 +44,7 @@ Findings outside the answer key are not penalised: the key lists what is known, 
 
 ## Baseline
 
-With no agent, `scripts/scan.py --full` names 12 of the planted problems in a few seconds, and none of those added later (measured 2026-12-03; `score.py detect` prints the totals): the dead code, the dead dbt model, the unused dependencies, the stale docs, the pack-size co-change and the repeated blocks. Run twice, it writes the same file byte for byte. It also flags the three retailer adapters as same-name matches, which is the first trap. The four it cannot see are ones where the copies share a meaning and not a text (week numbers, UPC validation, API types, the fetch pattern), and it sees net revenue only as a repeated SQL block, not as formulas that disagree. Those are what the reading pass is for.
+With no agent, `scripts/scan.py --full` names 12 of the planted problems in a few seconds, and none of those added later (measured 2026-12-03; `score.py detect` prints the totals): the dead code, the dead dbt model, the unused dependencies, the stale docs, the pack-size co-change and the repeated blocks. Run twice, it writes the same file byte for byte. It also reports the three retailer adapters as same-name matches, which is the first trap; since 2026-12-15 two of those three pairs are leads and one, which shares 31% of its body, is still a candidate. The four it cannot see are ones where the copies share a meaning and not a text (week numbers, UPC validation, API types, the fetch pattern), and it sees net revenue only as a repeated SQL block, not as formulas that disagree. Those are what the reading pass is for.
 
 ## When a scan reports something that is not in the key
 
@@ -93,6 +93,8 @@ What must not vary: traps intact, tests passing, no production lines added. What
 `python evals/test_scope.py` checks the modes on a small shared repository with two teams and an ownership file: what counts as touched, neighbours and their cap, an area from paths and from owners, the reach and the branch check that enforces it, the phases each action has, the scan and the change count limited to the vision, and each profile and refused combination. The test repository itself is built with `profile: repo` (called `solo` before), so measured runs are comparable with earlier ones.
 
 `python evals/test_setup.py` checks that no run starts without settings: the budget step and the run plan stop with exit code 3 and name what is missing when the file has no `profile` or `platform` line of its own, `solo` is refused with its new name, `repo` reads and may change every file even with an ownership file, a team area reads the files that share knowledge with it and changes only the area, and `settings.py init` writes a file every script accepts, never replaces one and refuses answers that cannot work.
+
+`python evals/test_same_name.py` checks that two definitions sharing only a name are a lead and never a candidate: a method name on two unrelated classes and a name shared with a test file are not reported, the lead stays in the signals for the reading pass, the books balance without a line for it, and the threshold is a setting.
 
 `python evals/test_paths.py` fails when a skill names a script or reference path that is not inside a skill folder, since tools that install skills copy only those folders.
 

@@ -16,7 +16,7 @@ Run `python ../serpette-run/scripts/scan.py --questions` (path relative to this 
 
 For each question:
 
-- Search every part of the system: each top-level folder and each language, not only where you first find something. `.serpette/signals.json` has leads: files in different parts that change together, and hotspots.
+- Search every part of the system: each top-level folder and each language, not only where you first find something. `.serpette/signals.json` has leads: files in different parts that change together, hotspots, and signals marked `"lead": true` (two definitions that share a name and little of their body). A lead says where to look and is never a finding by itself.
 - Give one answer per concept. A question can have several: two metrics are two answers.
 - List every place the concept is defined or computed, as `path:line`. Put first the definition the others copy or should follow, pointing at the line where it starts: the signal's id is built from the question and that first place, so the same concept keeps its id from run to run however it is worded.
 - Decide whether the definitions agree. A field, case or check that one copy has and another lacks is a disagreement, even when everything they share matches. If they differ, find an input where they give different results, and run them if you can. That input is the evidence.

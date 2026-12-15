@@ -41,6 +41,9 @@ SETTINGS = {
                    "Findings and run state recorded under the old name are not moved to the new one."),
     "touched_days": ("days", "How many days back your own commits count as touched.", None),
     "max_neighbours": ("count", "Most neighbour files read beside the touched ones.", None),
+    "same_name_min_similarity": ("percent", "Two definitions that share a name and less than this much of their body are a lead "
+                                            "for the reading pass, not a candidate to investigate.",
+                                 "Lower values turn more same-name pairs into candidates, and each candidate can cost an investigation."),
     "change_threshold_lines": ("count", "Changed lines since the last run below which a run is skipped and the lines carried over.", None),
     "full_run_every_days": ("days", "A full run is forced after this many days.", None),
     "max_deep_dives": ("count or all", "Most hypotheses investigated in one run. `all` investigates every candidate; 0 leaves only the fast lane.",
@@ -73,7 +76,8 @@ def allowed(takes):
     if isinstance(takes, list):
         return "one of: " + ", ".join(takes)
     return {"count": "a whole number, 0 or more", "days": "a whole number, 1 or more",
-            "count or all": "a whole number, 0 or more, or `all`", "count, 1 or more": "a whole number, 1 or more", "list": "values separated by commas",
+            "count or all": "a whole number, 0 or more, or `all`",
+            "percent": "a whole number from 0 to 100", "count, 1 or more": "a whole number, 1 or more", "list": "values separated by commas",
             "name": "a short name in lower-case letters, digits and dashes",
             "model": f"one of {', '.join(MODELS)}, or a full model id starting with claude-"}.get(takes, "a " + takes)
 
@@ -96,6 +100,8 @@ def checked(key, text):
         ok, value = bool(re.fullmatch(r"[a-z0-9][a-z0-9-]*", text)), text
     elif takes == "count or all" and text == "all":
         ok, value = True, "all"
+    elif takes == "percent":
+        ok, value = number is not None and number <= 100, number
     else:
         ok, value = number is not None and (number > 0 or takes not in ("days", "count, 1 or more")), number
     if not ok:

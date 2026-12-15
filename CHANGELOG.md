@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **A shared name is a lead, not a finding.** Two definitions that share a name and less than `same_name_min_similarity` (default 30 percent) of their body are kept as a lead for the reading pass and are never ranked as a candidate. A name shared with a test file, or by methods of two differently named classes, is not reported at all. On one large application 39 of 41 queued findings of this form were unrelated code.
+
 ## 0.2.1
 
 ### Changed

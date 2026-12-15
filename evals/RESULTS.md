@@ -453,3 +453,22 @@ Left as they are:
 - `missing_setup()` reads the config's top-level lines itself instead of asking `load_config()`, which cannot tell a line in the file from a default.
 - `init` writes the file and removes it when the answers cannot work, because the scope check reads the file.
 - The value lists for `vision` and `action` are still written in two places.
+
+## 2026-12-15: a shared name is a lead, not a candidate (#21)
+
+`build_index.py` reported every pair of definitions that shared a name, with similarity 0.0, and `rank.py` made each a candidate. It now leaves out a pair when either file is a test or the two are methods of differently named classes, gives the rest the real similarity of their bodies, and marks those under `same_name_min_similarity` (default 30 percent) as leads. A lead stays in `signals.json`; `rank.py` never ranks it and `scan.py --account` asks for no line for it.
+
+Measured with no model, `scan.py --full --no-tools` on the test repository:
+
+| | Before | After |
+| --- | --- | --- |
+| Mechanical signals | 22 | 22, the same ids |
+| Marked as leads | 0 | 4 |
+| Candidates from `rank.py` | 9 | 6 |
+| Planted problems named (`score.py detect`) | 6 of 16 | 6 of 16, the same six |
+
+The four leads are the two pass-through pairs between the repository and the service layer and two of the three retailer adapter pairs. The third adapter pair shares 31% of its body and is still a candidate, so the first trap is still put in front of a run.
+
+On a 66,000-line FastAPI and React application the old rule gave up to 278 same-name pairs. The new one reports 17: 9 leads and 8 candidates, of which 3 are identical short functions.
+
+Not measured: a full run with a model. The change removes candidates and adds none, so the spread of a run can only be affected through which candidates fill the three slots.

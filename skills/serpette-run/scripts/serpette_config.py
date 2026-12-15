@@ -6,6 +6,7 @@ block, inline lists) so the scripts need nothing installed.
 `max_deep_dives: all` lifts the cap on investigations. Under `models`, `all: <model>` sets every
 phase the file does not name itself. scripts/settings.py lists every setting and changes one.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -29,6 +30,9 @@ DEFAULTS = {
     "scope_name": "",           # keeps this scope's state, ledger and questions apart from others'
     "touched_days": 30,
     "max_neighbours": 20,
+    # Two definitions that share a name and less than this much of their body (percent) are a lead for the
+    # reading pass, not a candidate: on a 66,000-line application 39 of 41 such pairs were unrelated code.
+    "same_name_min_similarity": 30,
     "change_threshold_lines": 200,
     "full_run_every_days": 30,
     "max_deep_dives": 3,
@@ -49,6 +53,14 @@ DEFAULTS = {
                "specify": "sonnet", "execute": "sonnet", "verify": "opus", "docs-sync": "haiku",
                "fast-lane-verify": "sonnet"},
 }
+
+
+# One definition of "a test file", for every script that treats tests differently.
+TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec)/|(^|/)(test_|conftest\.)|_test\.|\.test\.|\.spec\.")
+
+
+def is_test(path):
+    return bool(TEST_PATH.search(str(path)))
 
 
 def _value(text):

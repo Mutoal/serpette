@@ -26,11 +26,11 @@ import zlib
 from collections import defaultdict
 from pathlib import Path
 
-from serpette_config import ignored, load_config
+from serpette_config import ignored, is_test, load_config
 
 INDEX = Path(".serpette/index/symbols.json")
 CHANGED = Path(".serpette/changed_files.txt")
-VERSION = 1
+VERSION = 2  # 2: a Python method records its class as `owner`
 SKETCH_SIZE = 32
 BRACE_PATTERNS = {
     "js": [
@@ -56,9 +56,10 @@ def fingerprint(text):
     return digest, sorted(shingles)[:SKETCH_SIZE]
 
 
-def symbol(name, line, text):
+def symbol(name, line, text, owner=""):
+    """`owner` is the class a method belongs to, or empty for a function."""
     digest, sketch = fingerprint(text)
-    return {"name": name, "line": line, "lines": text.count("\n") + 1, "hash": digest, "sketch": sketch}
+    return {"name": name, "line": line, "lines": text.count("\n") + 1, "hash": digest, "sketch": sketch, "owner": owner}
 
 
 def python_symbols(source):
@@ -66,6 +67,7 @@ def python_symbols(source):
         tree = ast.parse(source)
     except SyntaxError:
         return []
+    owner = {id(child): node.name for node in ast.walk(tree) if isinstance(node, ast.ClassDef) for child in node.body}
     found = []
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -73,7 +75,7 @@ def python_symbols(source):
             if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant):
                 body = body[1:]  # ignore docstring
             text = "\n".join(ast.unparse(stmt) for stmt in body)  # drops comments and formatting
-            found.append(symbol(node.name, node.lineno, text))
+            found.append(symbol(node.name, node.lineno, text, owner.get(id(node), "")))
     return found
 
 
@@ -144,8 +146,17 @@ def similarity(a, b):
     return sum(1 for x in union if x in both) / len(union) if union else 0.0
 
 
-def find_duplicates(files, focus, min_lines, threshold, limit):
-    """Pairs of similar symbols. focus = set of paths to report on, or None for all."""
+def find_duplicates(files, focus, min_lines, threshold, limit, same_name_min=None):
+    """Pairs of similar symbols. focus = set of paths to report on, or None for all.
+
+    Two definitions that share only a name are weak evidence. Such a pair is not reported at all when
+    either file is a test or when the two are methods of differently named classes (test doubles and
+    interfaces repeat method names by design). Otherwise it is reported with the similarity of the two
+    bodies, and marked `lead` when that is below `same_name_min`: the reading pass and the neighbour
+    search still see a lead, and rank.py never makes it a candidate. When unsure, a lead: it costs
+    nothing, and a candidate costs an investigation."""
+    if same_name_min is None:
+        same_name_min = load_config()["same_name_min_similarity"] / 100
     entries = [(path, s) for path, data in files.items() for s in data["symbols"]]
     by_hash, by_sketch, by_name = defaultdict(list), defaultdict(list), defaultdict(list)
     for i, (path, s) in enumerate(entries):
@@ -184,8 +195,12 @@ def find_duplicates(files, focus, min_lines, threshold, limit):
     for group in by_name.values():
         for i in group:
             for j in group:
-                if i < j and entries[i][0] != entries[j][0]:
-                    consider(i, j, "same-name", 0.0)
+                (path_a, a), (path_b, b) = entries[i], entries[j]
+                if i >= j or path_a == path_b or is_test(path_a) or is_test(path_b):
+                    continue
+                if a.get("owner") and b.get("owner") and a["owner"] != b["owner"]:
+                    continue
+                consider(i, j, "same-name", round(similarity(a["sketch"], b["sketch"]), 2))
 
     results = []
     for (i, j), (match, score) in pairs.items():
@@ -195,6 +210,8 @@ def find_duplicates(files, focus, min_lines, threshold, limit):
             "locations": [f"{entries[k][0]}:{entries[k][1]['line']} {entries[k][1]['name']}" for k in (i, j)],
             "source": "build_index.py",
         })
+        if match == "same-name" and score < same_name_min:
+            results[-1]["lead"] = True
     results.sort(key=lambda r: (r["match"] == "same-name", -r["similarity"] * r["lines"]))
     return results[:limit]
 
