@@ -4,13 +4,28 @@ Skills speak in abstract operations. This file maps them to the `gh` CLI. An MCP
 
 | Operation | Command |
 | --- | --- |
-| List findings | `python scripts/backlog.py` (in the `serpette-run` skill's folder): the tracker sorted into blocked, waiting for a person, waiting for a merge, declined, part-way, rejected and queued. It calls `gh` itself |
+| List findings | `python scripts/backlog.py` (in the `serpette-run` skill's folder): the tracker sorted into blocked, waiting for a person, waiting for a merge, declined, part-way, rejected and queued. It calls `gh` itself, and `gh api` where the host refuses the `gh` commands |
 | Open issue | Only a confirmed finding is an issue, and `python scripts/backlog.py resolve` opens it, creating its labels when the repository lacks them. For the ledger, a fast-lane group or a split: `gh issue create --title ... --body-file ... --label <its label>`, and `--label <scope_label>` when the run plan prints one (create the label first if the repository lacks it: `gh label create <scope_label> --force`) |
 | Split a finding | A new issue whose body starts with the line `Part of #N`, with a stage label of its own. Only the planner does this, for the part of a finding that need not wait for a person. Steps of a spec are never issues |
 | Comment | `gh issue comment N --body-file ...` |
 | Change label | `gh issue edit N --add-label serpette:specified --remove-label serpette:confirmed` |
 | Open PR | Push a branch `serpette/<N>-<slug>`, then `gh pr create --title ... --body-file ... --label serpette` (and the scope label, as for issues), with a line `Closes #N` in the body naming the one issue it implements, and a line `Owners:` listing what `python scripts/scope.py owners <changed files>` prints, in backticks so nobody is notified by serpette (GitHub requests code-owner reviews itself where the repository asks for them) |
 | Review | `python scripts/backlog.py review --issue N --verdict pass\|fail --evidence <file>`: it reviews the pull request that closes the issue (as a comment when GitHub takes no verdict from the account that opened it) and sets `serpette:verified` or `serpette:blocked` |
+
+## When `gh` refuses GraphQL
+
+Some hosts allow `gh api` and refuse the other `gh` commands with a message naming GraphQL (a Claude Code cloud session does). The scripts notice and use REST themselves. For a command in the table above that is refused that way, use its line here; do not use these otherwise, so that runs on one host go the same way.
+
+| Refused command | Use |
+| --- | --- |
+| `gh issue create` | `gh api repos/{owner}/{repo}/issues -f title=... -F body=@<file> -f "labels[]=<label>"`; the number is `number` in the answer |
+| `gh label create` | `gh api repos/{owner}/{repo}/labels -f name=<label>`; "already exists" is fine |
+| `gh issue comment N` | `gh api repos/{owner}/{repo}/issues/N/comments -F body=@<file>` |
+| `gh issue edit N --add-label A --remove-label B` | `gh api repos/{owner}/{repo}/issues/N/labels -f "labels[]=A"`, then `gh api -X DELETE repos/{owner}/{repo}/issues/N/labels/B` |
+| `gh issue edit N --body-file` | `gh api -X PATCH repos/{owner}/{repo}/issues/N -F body=@<file>` |
+| `gh pr create` | `gh api repos/{owner}/{repo}/pulls -f title=... -F body=@<file> -f head=<branch> -f base=<base branch>`, then its labels as for an issue, with the pull request's number |
+
+Write `{owner}/{repo}` as it is: `gh` fills it in from the remote. REST knows only the `Closes #N` line in a pull request's body, never an issue linked by hand.
 
 ## What the scripts rely on
 
