@@ -37,27 +37,17 @@ DOCS = (".md", ".mdx", ".rst", ".txt")
 
 
 def fold_cost(state):
-    """Add cost-log records newer than the last one counted to the state's running total. Returns the state."""
-    rows = log_cost.rows_of(None)
-    cost = state.get("cost") or {"usd": 0.0, "tokens": 0, "calls": 0, "unpriced_calls": 0, "through": ""}
-    # Times are whole seconds, so several records can share the last one counted: remember how many of them were.
-    seen_at_through = cost.get("at_through", 1 if cost["through"] else 0)
-    for row in sorted((r for r in rows if not r.get("skipped") and r["time"] >= cost["through"]), key=lambda r: r["time"]):
-        if row["time"] == cost["through"]:
-            if seen_at_through:
-                seen_at_through -= 1
-                continue
-            cost["at_through"] = cost.get("at_through", 1) + 1
-        else:
-            cost["at_through"] = 1
-        dollars, _ = log_cost.price(row)
-        cost["tokens"] += row.get("tokens") or 0
-        cost["calls"] += 1
-        cost["unpriced_calls"] += dollars is None
-        cost["usd"] = round(cost["usd"] + (dollars or 0.0), 4)
-        cost["through"] = row["time"]
-    if cost["calls"]:
-        state["cost"] = cost
+    """Put each run in the cost log into the state's totals, by run id, so a run is counted once however often
+    this is called. The log does not survive a fresh checkout; the totals in the state do. Returns the state."""
+    cost = state.get("cost") or {}
+    runs = cost.get("runs")
+    if runs is None:  # a total kept before runs were told apart
+        runs = {"earlier": {k: cost[k] for k in ("usd", "tokens", "calls", "unpriced_calls")}} if cost.get("calls") else {}
+    runs.update(log_cost.run_totals(log_cost.rows_of(None)))
+    if runs:
+        state["cost"] = {"usd": round(sum(r["usd"] for r in runs.values()), 4), "runs": runs,
+                         **{key: sum(r[key] for r in runs.values()) for key in ("tokens", "calls", "unpriced_calls")},
+                         "measured_runs": sum(r.get("source") == log_cost.HARNESS for r in runs.values())}
     return state
 
 
@@ -118,7 +108,9 @@ def collect():
                    if line.startswith(KIND)), None) for p in merged]
     board["rules"] = sum(kind in RULES for kind in kinds) if any(kinds) or not merged else None
     board["rules_unknown"] = sum(kind is None for kind in kinds)
-    findings = [i for i in issues if set(i["labels"]) & (set(STAGE_LABELS) - {"serpette:hypothesis"})]
+    # A finding is an issue an investigation confirmed: not a fast-lane group, and not a part the planner split off.
+    findings = [i for i in issues if set(i["labels"]) & (set(STAGE_LABELS) - {"serpette:hypothesis"})
+                and "serpette:fast-lane" not in i["labels"] and not i.get("parent")]
     ledgers = [i for i in issues if "serpette:ledger" in i["labels"]]
     board["confirmed"] = len(findings)
     board["rejected"] = len([i for i in issues if "serpette:rejected" in i["labels"]]) + len(rejected_in(ledgers))
@@ -144,7 +136,10 @@ def render(board):
         spent = f"{log_cost.UNKNOWN} for {cost['unpriced_calls']} of {cost['calls']} calls; ${cost['usd']:.2f} for the rest"
     else:
         each = f"${cost['usd'] / board['merged']:.2f} per merged pull request" if board["merged"] else "no pull request merged yet"
-        spent = f"${cost['usd']:.2f} in total, {each}"
+        runs = cost.get("runs") or {}
+        guessed = len(runs) - cost.get("measured_runs", 0)
+        low = f" (an estimate for {guessed} of {len(runs)} runs, and a low one)" if guessed else ""
+        spent = f"${cost['usd']:.2f} in total{low}, {each}"
     rows = [("Pull requests merged / opened", pair("merged", "opened")),
             ("Rules given one definition", rules),
             ("Questions answered / asked", pair("answered", "asked")),

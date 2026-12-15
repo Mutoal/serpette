@@ -20,6 +20,9 @@ PROFILES = {
 RENAMED = {"solo": "repo"}
 # A run starts only when the file names these itself: nobody gets a run they did not choose.
 REQUIRED = ["profile", "platform"]
+# A run that only reports investigates every candidate unless the file says otherwise: the cap is there for
+# what follows an investigation (a plan, a change, a pull request to review), and a report has none of it.
+REPORT_DEEP_DIVES = "all"
 # Said after setup and at the end of every run that only reports: the one step from a report to pull requests.
 OFFER = ("Runs report and change nothing while `action` is `report`. To get pull requests: `settings.py set action full`, "
          "then run serpette again. That run is a full run whatever has changed since, and it starts with the findings "
@@ -95,6 +98,8 @@ def load_config():
             if not isinstance(config.get(key), dict):
                 config[key] = {}
     config.update({key: value for key, value in PROFILES.get(config["profile"], {}).items() if key not in top})
+    if config["action"] == "report" and "max_deep_dives" not in top:
+        config["max_deep_dives"] = REPORT_DEEP_DIVES
     for key, default in DEFAULTS.items():  # one name written without brackets is still a list of one
         if isinstance(default, list) and not isinstance(config[key], list):
             config[key] = [str(config[key])]

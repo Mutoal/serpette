@@ -78,6 +78,43 @@ def main():
             run("add", "--run", "e", "--phase", phase, "--model", "haiku", "--tokens", 1000)
         full = run("check", "--run", "e", "--plan", "plan.json")
         expect("a complete log passes", full.returncode == 0 and json.loads(full.stdout)["missing"] == [], full.stdout + full.stderr)
+
+        # The harness's own records: one orchestrator call written twice as it streamed, one sub-agent call, one call before the run.
+        import re
+        os.environ["CLAUDE_CONFIG_DIR"] = str(Path(folder) / "claude")
+        project = Path(folder) / "claude/projects" / re.sub(r"[^A-Za-z0-9]", "-", str(Path.cwd().resolve()))
+        (project / "s1/subagents").mkdir(parents=True)
+
+        def call(ident, when, model, **usage):
+            return json.dumps({"type": "assistant", "timestamp": when, "message": {"id": ident, "model": model, "usage": usage}}) + "\n"
+        (project / "s1.jsonl").write_text(
+            call("m0", "2026-12-01T09:00:00.000Z", "claude-sonnet-5-5", input_tokens=1000000, output_tokens=1000000)
+            + call("m1", "2026-12-01T10:00:01.000Z", "claude-sonnet-5-5", input_tokens=100, output_tokens=1, cache_read_input_tokens=1000000)
+            + call("m1", "2026-12-01T10:00:02.000Z", "claude-sonnet-5-5", input_tokens=100, output_tokens=100000, cache_read_input_tokens=1000000)
+            + "not json\n")
+        (project / "s1/subagents/agent-a.jsonl").write_text(
+            call("m2", "2026-12-01T10:05:00.000Z", "claude-opus-5-5", input_tokens=0, output_tokens=10000, cache_creation_input_tokens=300000,
+                 cache_creation={"ephemeral_5m_input_tokens": 200000, "ephemeral_1h_input_tokens": 100000}))
+        Path(".serpette/run_started").write_text("2026-12-01T10:00:00.000Z\n")
+        run("add", "--run", "f", "--phase", "scan", "--model", "sonnet", "--tokens", 50000)
+        s, o = prices["sonnet"], prices["opus"]
+        want = round((100 * s["input"] + 100000 * s["output"] + 1000000 * s["cache_read"]
+                      + 10000 * o["output"] + (200000 * 1.25 + 100000 * 2.0) * o["input"]) / 1e6, 4)
+        got = json.loads(run("harness", "--run", "f").stdout)
+        expect("the harness's records are priced by kind of token, cache included, and a call streamed twice counts once",
+               got.get("measured") and got["usd"] == want and got["model_calls"] == 2, f"{got} want {want}")
+        expect("the orchestrator's own calls are in it, told apart from the sub-agents'",
+               got.get("usd_by", {}).get("orchestrator", 0) > 0 and got["usd_by"]["sub-agents"] > 0, str(got))
+        run("harness", "--run", "f")
+        got = summary("f")
+        expect("a measured run's total is the measurement, once, and the phases are kept as estimates beside it",
+               got["total"]["usd"] == want and len(got["measured"]) == 1 and got["total"]["phases_usd"] == 0.1
+               and got["usd_is"].startswith("measured"), str(got))
+        expect("the measured line is not a phase the plan lacks", run("check", "--run", "e", "--plan", "plan.json").returncode == 0)
+        os.environ["CLAUDE_CONFIG_DIR"] = str(Path(folder) / "nowhere")
+        none = json.loads(run("harness", "--run", "g").stdout)
+        expect("a host with no records it can read writes nothing and says the cost stays an estimate",
+               none == {"measured": False, "why": none.get("why")} and "estimate" in none["why"] and not run("summary", "--run", "g").stdout.count("harness"))
     sys.exit(1 if failures else 0)
 
 

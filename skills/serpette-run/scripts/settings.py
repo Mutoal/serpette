@@ -22,7 +22,7 @@ import subprocess
 import sys
 
 from scope import combination_problems, ownership, resolve
-from serpette_config import CONFIG, DEFAULTS, OFFER, PROFILES, RENAMED, REQUIRED, load_config
+from serpette_config import CONFIG, DEFAULTS, OFFER, PROFILES, RENAMED, REPORT_DEEP_DIVES, REQUIRED, load_config
 
 MODELS = ["haiku", "sonnet", "opus", "fable"]
 PROFILE_KEYS = {key for preset in PROFILES.values() for key in preset}  # the settings a profile supplies
@@ -48,7 +48,8 @@ SETTINGS = {
                                  "Lower values turn more same-name pairs into candidates, and each candidate can cost an investigation."),
     "change_threshold_lines": ("count", "Changed lines since the last run below which a run is skipped and the lines carried over.", None),
     "full_run_every_days": ("days", "A full run is forced after this many days.", None),
-    "max_deep_dives": ("count or all", "Most hypotheses investigated in one run. `all` investigates every candidate; 0 leaves only the fast lane.",
+    "max_deep_dives": ("count or all", "Most candidates investigated in one run. `all` investigates every candidate; 0 leaves only the fast lane. "
+                                       "Unset, it is all while `action` is `report` and 3 once a run may change code.",
                        "Each confirmed investigation goes on to plan, specify, execute and verify, so cost grows with this "
                        "number. New work still stops while max_open_pulls ({max_open_pulls}) pull requests wait for a merge."),
     "quiet_day_backlog": ("count", "On a day with few changes, how many earlier findings to work on. 0 keeps a quiet day free.", None),
@@ -147,6 +148,8 @@ def default(key):
         return None
     if key in PROFILE_KEYS:  # these come from the profile in force
         return PROFILES.get(load_config()["profile"], PROFILES["repo"])[key]
+    if key == "max_deep_dives" and load_config()["action"] == "report":
+        return REPORT_DEEP_DIVES
     return (DEFAULTS[block].get(name) if name else DEFAULTS[key])
 
 
@@ -263,6 +266,7 @@ def cmd_propose(args):
         "propose": values,
         "says": [
             "Reads the whole repository, and may propose a change anywhere in it.",
+            "A report investigates every candidate it finds; the run says how many before it starts them.",
             f"Findings go to {where}.",
             "The first runs report what they find and change nothing. One setting turns pull requests on when you have seen a report.",
         ] + (["The repository has an ownership file: owners are listed on findings and pull requests, and do not limit what a run reads or changes."]

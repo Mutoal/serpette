@@ -93,6 +93,9 @@ def main():
         print(f"recorded {args.record} run at {head[:7]}")
         return
 
+    STATE_DIR.mkdir(exist_ok=True)
+    # When this run began: log_cost.py harness counts the harness's calls from here.
+    (STATE_DIR / "run_started").write_text(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z") + "\n")
     last_commit = state.get("last_run_commit")
     last_full = state.get("last_full_run_date")
     # The last run only reported and this one may change code: do it now, in full. Waiting for the

@@ -105,6 +105,19 @@ def number_key(ident):
     return (0, int(ident)) if str(ident).isdigit() else (1, str(ident))
 
 
+def asked_about(where):
+    """Ids of the findings some question on the list names, or None when the list cannot be read."""
+    import questions
+    try:
+        asked = {finding for q in questions.load() for finding in q["findings"]}
+        published = where.questions() if hasattr(where, "questions") else None
+        if published:
+            asked |= {finding for q in questions.parse(published[0]) for finding in q["findings"]}
+        return asked
+    except (SystemExit, Exception):  # a malformed list is the question script's to report, not a reason to plan again
+        return None
+
+
 def survey(write):
     cfg = load_config()
     where = tracker(cfg)
@@ -144,12 +157,26 @@ def survey(write):
               and step_of(i) not in done]
     label = lambda name: [{"issue": i["id"], "title": i.get("title", "")} for i in opened if name in i["labels"]]  # noqa: E731
     out["blocked"], out["waiting_for_person"] = label("serpette:blocked"), label("serpette:needs-human")
+    out["confirmed_not_planned"] = []  # filled below
     out["outside_reach"] = label("serpette:outside-reach")  # confirmed, but part of it is someone else's code
     # Rejected findings live in the ledger. Issues an earlier version closed as rejected still count.
     out["rejected"] = [{"issue": i["id"], "title": i.get("title", "")} for i in issues if "serpette:rejected" in i["labels"]]
 
+    # A finding that waits for a person, has no plan yet and has put no question to anyone waits for nothing:
+    # a run that only reported leaves them so. They are planned first, which is where the question gets asked.
+    asked = asked_about(where)
+    parents = {i.get("parent") for i in issues}
+    unasked = set() if asked is None else {
+        i["id"] for i in opened if {"serpette:confirmed", "serpette:needs-human"} <= set(i["labels"])
+        and not set(i["labels"]) & {"serpette:blocked", "serpette:outside-reach", "serpette:specified", "serpette:planned"}
+        and not i.get("parent") and i["id"] not in asked and i["id"] not in parents}
+    out["waiting_for_person"] = [w for w in out["waiting_for_person"] if w["issue"] not in unasked]
+
     resume = []
     for issue in opened:
+        if issue["id"] in unasked and cfg["action"] == "full" and not declined & {issue["id"]}:
+            resume.append({"issue": issue["id"], "title": issue.get("title", ""), "start_at": "plan"})
+            continue
         if set(issue["labels"]) & {"serpette:blocked", "serpette:needs-human", "serpette:outside-reach", "serpette:ledger", "serpette:rejected"}:
             continue
         if declined & {issue["id"], issue.get("parent")}:
@@ -161,6 +188,7 @@ def survey(write):
             phase = "verify"
         if phase and not where.reviewed(issue["id"]):
             resume.append({"issue": issue["id"], "title": issue.get("title", ""), "start_at": phase})
+    out["confirmed_not_planned"] = [{"issue": i["id"], "title": i.get("title", "")} for i in opened if i["id"] in unasked]
     order = [p for _, p in STAGES]
     out["in_flight"] = sorted(resume, key=lambda r: (order.index(r["start_at"]), number_key(r["issue"])))
 

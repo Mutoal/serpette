@@ -97,7 +97,9 @@ class Local:
             branch = pull.get("branch", "")
             pull["issue"] = pull.get("issue", "")[:3] if pull.get("issue", "")[:3].isdigit() else ""
             pull["fresh"] = False
-            if pull.get("status") != "open":
+            pull.setdefault("status", "open")  # a pull file written without the line: the branch decides
+            pull.setdefault("files", [])
+            if pull["status"] != "open":
                 continue
             if git("rev-parse", "--verify", "-q", branch).returncode != 0:
                 pull["status"] = "missing"

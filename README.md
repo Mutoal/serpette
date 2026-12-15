@@ -146,7 +146,7 @@ What keeps a run from costing more than it should:
 
 - **Change budget.** Small changes carry over to the next day until they cross a threshold (200 lines by default). Below it, the run stops before any model call.
 - **Incremental runs.** Only code changed since the last run is read, checked against a cached index of the whole codebase so a new copy of old code is still caught. A full run happens first, on demand, and monthly by default.
-- **A cap on investigations.** `max_deep_dives` (3 by default) is kept by a script, not by the agent's restraint. If you ask for the whole queue, you are told how many investigations that is first.
+- **A cap on investigations.** A run that only reports investigates every candidate and says how many first. Once a run may change code, `max_deep_dives` (3 unless you set it) limits how many findings it takes on, and a script keeps that limit, not the agent's restraint.
 - **A cost log with prices.** Each phase's tokens are priced from a dated table in `skills/serpette-run/references/prices.json`. A model the table does not know is reported as "price unknown", never as $0.
 
 ## Configure

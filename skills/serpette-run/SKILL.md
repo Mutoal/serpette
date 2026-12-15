@@ -26,7 +26,7 @@ Run `python scripts/run_state.py restore`, then `python scripts/change_budget.py
 
 Read what earlier sessions left so you do not start from zero:
 
-- Issues with `serpette:` labels on the tracker, open and closed: the findings ledger. Run `python scripts/backlog.py` instead of reading them yourself: it closes findings whose branch a person has merged and prints what is blocked, waiting for a person, waiting for a merge, declined, part-way, rejected and queued. Yesterday's findings are only memory if every run sorts them the same way. It reads the local tracker and GitHub. If it refuses because the platform is not one of those, do what that platform's file in `references/platforms/` says; if it refuses for any other reason, stop and report its message, and do not sort the issues by hand.
+- Issues with `serpette:` labels on the tracker, open and closed: the findings ledger. Run `python scripts/backlog.py` instead of reading them yourself: it closes findings whose branch a person has merged and prints what is blocked, confirmed but not planned yet (`confirmed_not_planned`: a report run leaves findings so, and a run that may change code plans them first), waiting for a person, waiting for a merge, declined, part-way, rejected and queued. Yesterday's findings are only memory if every run sorts them the same way. It reads the local tracker and GitHub. If it refuses because the platform is not one of those, do what that platform's file in `references/platforms/` says; if it refuses for any other reason, stop and report its message, and do not sort the issues by hand.
 - `docs/decisions/` (architecture decision records) if present.
 - `.serpette/patterns.md`: the canonical way this repo does things.
 - Answers from people: run `python scripts/questions.py status` and carry out the action it gives for each waiting finding (`close`, `replan` or `wait`), as set out in `references/questions.md`. An answer is the one thing a person has told this pass directly, so act on it before looking for anything new.
@@ -85,9 +85,11 @@ If verification fails: label the issue `serpette:blocked`, stop dispatching exec
 
 ## 6. Record cost after each phase
 
-`python scripts/log_cost.py add --run <date> --phase <phase> --model <model> --tokens <n> --seconds <s>` after every sub-agent returns, using the usage it reported and the phase name exactly as the run plan prints it. Give `--input-tokens` and `--output-tokens` when the report has them, and `--usd` when the harness reports a cost. A phase in the plan that had nothing to do is logged too: `--phase <phase> --skipped "<why>"`. The script turns tokens into dollars from a price table; never work out or write a dollar figure yourself.
+The run's cost is measured where the host allows it, and estimated otherwise. Log each phase first: `python scripts/log_cost.py add --run <date> --phase <phase> --model <model> --tokens <n> --seconds <s>` after every sub-agent returns, using the usage it reported and the phase name exactly as the run plan prints it. Give `--input-tokens` and `--output-tokens` when the report has them, and `--usd` when the harness reports a cost. A phase in the plan that had nothing to do is logged too: `--phase <phase> --skipped "<why>"`. The script turns tokens into dollars from a price table; never work out or write a dollar figure yourself.
 
-Before the summary, run `python scripts/log_cost.py check --run <date> --plan .serpette/run_plan.json`. It names every phase of the plan with no record. Log the ones you can still account for and run it again; whatever it still names goes in the summary as "cost not recorded for: ...". A run whose cost nobody can state cannot be judged, and a missing figure must not read as a small one.
+Before the summary, run `python scripts/log_cost.py harness --run <date>`. On Claude Code it adds up every call the harness recorded since the run started, the orchestrator's included, and that becomes the run's cost; a sub-agent's token total alone gave a third of the real figure when measured. If it answers `"measured": false`, say in the summary that the cost is an estimate and a low one.
+
+Then run `python scripts/log_cost.py check --run <date> --plan .serpette/run_plan.json`. It names every phase of the plan with no record. Log the ones you can still account for and run it again; whatever it still names goes in the summary as "cost not recorded for: ...". A run whose cost nobody can state cannot be judged, and a missing figure must not read as a small one.
 
 ## 7. Record the run
 

@@ -555,3 +555,32 @@ Setup used to ask up to four questions one at a time, starting with who runs ser
 Checked by script on a copy of the fixture set up with a bare `init`: after a recorded report run, the next run was `skip`, and stayed `skip` after `settings.py set action full`, because no code had changed. So a person who turned pull requests on and ran serpette again got nothing. Now the first run after `action` leaves `report` is a full run, once; with one confirmed finding on the local tracker, `backlog.py take` puts it first on that run's work list, starting at plan.
 
 Not measured: a model following the new setup text, and a report-first run followed by a run with `action: full` on the fixture with a model. That needs a headless agent that may edit files, which was not permitted in the session where this was written. The fixture is built with `profile: repo` and no `action` line, so measured runs still make full changes and stay comparable with earlier ones.
+
+## 2026-12-15: a report run, then a full run, on one copy
+
+One copy of the test repository, set up with a bare `settings.py init` (which wrote `action: report`) and `max_deep_dives: 3`. Run 1 as written; then `settings.py set action full` and run 2. Headless Claude Code, orchestrator on Sonnet. One pair of runs: nothing here says anything about spread.
+
+| | Run 1, report | Run 2, full |
+| --- | --- | --- |
+| Run type the script chose | full | full (action had left report) |
+| Investigated | pack sizes, sell-through, net revenue | week number, cases to units, sales column names |
+| Confirmed / rejected | 3 / 0 | 3 / 0 |
+| Code changed | none; `git status` clean | 7 branches: 4 fast lane, 3 from findings |
+| Verified | - | 6; 1 failed verification and was labelled blocked, and the run stopped starting changes |
+| Net production lines removed, verified branches merged | 0 | 66 (71 deleted, 5 added) |
+| Traps intact, tests | 4 of 4, pass | 4 of 4, pass |
+| Questions asked | 0 | 5 |
+| Cost the harness reported | $0.89 | $4.23 |
+| Cost the log gave | $0.27 | $1.76 |
+| Minutes | 3 | 18 |
+
+What it showed, and what was changed because of it:
+
+- **The second run did not start with the first run's findings.** The three findings of run 1 were confirmed as needing a person, but a report has no plan phase, so no question was ever asked: they waited for nothing, and run 2 spent its three slots on new candidates. `references/questions.md` tells the orchestrator to send such findings to the planner; it did not. `backlog.py` now does it: on the state run 2 left, it lists 002, 003 and 004 as `confirmed_not_planned` and puts them first, at plan.
+- **The cost log gave 31% and 42% of the real cost.** A sub-agent reports one token total, which was priced at the input rate, and the orchestrator's own calls (about $0.2 and $0.7) were in no record. `log_cost.py harness` reads Claude Code's records: $4.2319 for run 2, the figure the harness printed. The #23 criterion (within 15%) is met where those records exist and not elsewhere.
+- **The scoreboard said 13 findings confirmed.** It counted the four fast-lane groups and the three split-off parts. It now says 6.
+- **A pull file without a `status:` line stopped `backlog.py`**; the orchestrator added the line by hand. The reader now treats it as open.
+- The run ended its report run with the step that turns pull requests on and did not take it.
+- Not scored: how many of the 19 problems run 1's scan named. Run 2's scan overwrote the file before it was saved.
+
+Still open from this pair: labels are applied by the orchestrator because verifiers cannot edit them; the orchestrator's summary gave 69 net lines where the scorer counts 66; and after a run that takes three findings, the others wait until enough code changes or `quiet_day_backlog` is set.

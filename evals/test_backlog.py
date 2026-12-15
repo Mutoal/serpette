@@ -194,8 +194,16 @@ class Rules:
         self.assertRegex(issue["text"], r"Confirmed from ledger issue 0*1, queue item 1, on \d{4}-\d\d-\d\d\.")
         self.assertRegex(self.issue(1)["text"], rf"1\. Promoted to issue {out['issue']} on \S+: Dead helper in a\.py")
         after = self.run_script("backlog.py")
-        self.assertIn((int(out["issue"]), "Dead helper in a.py"), [(int(w["issue"]), w["title"]) for w in after["waiting_for_person"]])
+        found = (int(out["issue"]), "Dead helper in a.py")
+        self.assertIn(found, [(int(w["issue"]), w["title"]) for w in after["confirmed_not_planned"]],
+                      "nobody has been asked anything yet, so it waits for a plan, not for a person")
+        self.assertIn((found[0], "plan"), [(int(w["issue"]), w["start_at"]) for w in after["in_flight"]])
+        self.assertNotIn(found[0], self.numbers(after["waiting_for_person"]))
         self.assertNotIn("Dead helper in a.py", [q["title"] for q in after["queue"]])
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\naction: report\n")
+        report = self.run_script("backlog.py")
+        self.assertNotIn(found[0], self.numbers(report["in_flight"]), "a run that only reports plans nothing")
+        self.assertIn(found[0], self.numbers(report["confirmed_not_planned"]))
 
     def test_a_title_nobody_can_read_is_refused_and_the_item_stays_in_the_ledger(self):
         self.write(".serpette/evidence.md", "Checked.\n")
@@ -356,7 +364,7 @@ class LocalTracker(Rules, Base):
         self.run_script("log_cost.py", "add", "--run", "r1", "--phase", "scan", "--model", "sonnet", "--tokens", "1000000")
         self.assertIn("scoreboard written", self.run_script("run_state.py", "save"))
         first = (self.repo / ".serpette/scoreboard.md").read_bytes()
-        self.assertIn(self.BOARD.encode(), first)
+        self.assertIn(self.BOARD.replace("$2.00 in total,", "$2.00 in total (an estimate for 1 of 1 runs, and a low one),").encode(), first)
         self.run_script("run_state.py", "save")
         self.assertEqual((self.repo / ".serpette/scoreboard.md").read_bytes(), first, "written twice from the same state, byte for byte")
         self.run_script("log_cost.py", "add", "--run", "r2", "--phase", "plan", "--model", "some-other-model", "--tokens", "5")
