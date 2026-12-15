@@ -1,6 +1,6 @@
 {
   "name": "@mutoal/serpette",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Finds the duplicate code and conflicting rules AI coding agents leave behind, and fixes them in small, tested pull requests.",
   "license": "MIT",
   "publishConfig": {

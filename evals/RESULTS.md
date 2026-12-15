@@ -624,3 +624,26 @@ The copy above, with `settings.py set action full` and nothing else, then one he
 - **The fast lane used the run's slots.** `SKILL.md` says fast-lane groups do not count against `max_deep_dives`; `backlog.py take` counted them. The four groups were executed and verified before `take` ran and still read as part-way, so three of them took the three slots and the report's findings were never planned. `take` now lists a fast-lane group without giving it a slot.
 - **On the local tracker nothing was recorded.** All four implementers tried `gh pr create`, found no remote and wrote no pull file; all four verifiers passed the change and wrote no review, "because there is no remote here". In the pair of runs further up, the same phases wrote both. The tracker script now takes the branch as the pull request and writes the file when a phase did not, and the verdict is one script call on either tracker, `backlog.py review`, named in the verify skill.
 - The cost log was 6% under the harness's figure, for the reason given above.
+
+### Second attempt, after the fixes
+
+The same report state in a fresh copy, with the fixed scripts.
+
+| | |
+| --- | --- |
+| Work list when `take` ran | 002, 003, 004 at plan |
+| Findings of the report planned | 3, the cap; each was split into a part that keeps behaviour and a question |
+| Questions asked | 4, on 002, 003 and 004 |
+| Branches | 7: 4 fast lane, 3 behaviour-keeping parts; all 7 verified |
+| Pull files and reviews recorded | 7 and 7; every verified issue carries `serpette:verified` |
+| Net production lines removed, the 7 branches merged | 54 (68 deleted, 14 added) |
+| Traps intact, tests | 4 of 4, pass |
+| Cost the harness reported | $4.76 |
+| Cost the log gave, measured | $4.65 |
+| Minutes | 17 |
+
+- The run started with the report's findings, asked their questions and left nothing part-way: afterwards `backlog.py` lists seven branches waiting for a merge, three findings waiting for a person, and the other confirmed findings for the next run.
+- **The specifier committed the characterisation tests on the base branch**, three commits. Branch 018 then had no commit of its own, and `backlog.py` read it as merged. In the pair of runs further up the tests went on the branch. The specify skill now says where they go; that wording has not been through a model run.
+- The docs-sync branch names no issue and is listed as a branch waiting for a merge, which counts toward `max_open_pulls`.
+- The scanner first reused the reading file of the earlier run and was sent back by the orchestrator.
+- The orchestrator's summary gave about 57 net lines where the scorer counts 54.

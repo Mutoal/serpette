@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 ### Added
 
@@ -19,6 +19,7 @@
 - Fast-lane groups left part-way used the run's slots, so a full run after a report could spend all three on them and plan none of the report's findings. They are on the work list and use no slot.
 - On the local tracker a branch without a pull file read as a change nobody had made. The branch is the pull request: the tracker script writes the file from the branch when a phase did not.
 - Investigators that recorded a verdict at the same moment could lose one. `backlog.py resolve` takes a lock.
+- The specify skill did not say where the characterisation tests are committed, and one run put them on the base branch. They go on the finding's branch.
 - A second `take` in one run could drop an item the first had handed out, and its verdict was then refused.
 - A run that was cut short left `.serpette/taken.json` behind, and the next run got no slots. The file is removed when a run starts.
 - On a GitHub repository without the `serpette:confirmed` or `serpette:needs-human` label, opening a confirmed finding failed. The script creates the labels it needs.
