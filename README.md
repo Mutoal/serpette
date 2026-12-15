@@ -136,7 +136,8 @@ Anything that can be counted or compared is decided by a script and not by a mod
 
 Measured on the 1,200-line test repository only:
 
-- A full run: $4.76 to $5.33 and 22 to 26 minutes over three runs with the Claude Code plugin. About 60% of that was the most capable model, used for planning and verifying.
+- A full run that investigates every candidate, the default: $14.23 to $15.00 and 48 to 54 minutes over three runs with the Claude Code plugin, for 13 to 15 branches and 11 to 14 questions.
+- A full run with `max_deep_dives: 3`: $4.76 to $5.33 and 22 to 26 minutes over three runs. About 60% of that was the most capable model, used for planning and verifying.
 - One full run installed through the skills CLI: $7.42, against $4.85 for the plugin on the same day.
 - A scan alone, with the reading pass: $0.38.
 
