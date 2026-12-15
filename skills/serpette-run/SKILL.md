@@ -44,7 +44,7 @@ Say so at the top of your summary. A defect passed downstream costs more than a 
 
 Run `python scripts/scan.py`, with `--full` on a full run. It runs every mechanical check in a fixed order (duplicate code, unused code and dependencies, dead dbt models, stale doc references, hotspots, co-change), updates the codebase index, and writes `.serpette/signals.json`. No model is involved, so this half of the scan is the same on every run and cannot be skipped or done differently.
 
-Then run `python scripts/fast_lane.py`. It picks, by fixed rules, the removals that need no investigation (unused dependencies, unreferenced files and exports; see `references/fast-lane.md`) and prints them in groups, each with a ready issue body. Without this, such removals compete with the largest findings for the `max_deep_dives` slots and lose every time. You do not add to, drop from or regroup its list; with `fast_lane: off` it prints no groups.
+Then run `python scripts/fast_lane.py`. It picks, by fixed rules, the removals that need no investigation (unused dependencies, unreferenced files and exports; see `references/fast-lane.md`) and prints them in groups, each with a ready issue body. Without this, such removals pay for an investigation they do not need, and when `max_deep_dives` is a number they compete with the largest findings for its slots and lose every time. You do not add to, drop from or regroup its list; with `fast_lane: off` it prints no groups.
 
 ## 5. Dispatch phases as separate sub-agents
 

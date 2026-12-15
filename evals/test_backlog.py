@@ -47,7 +47,8 @@ class Base(unittest.TestCase):
         self.git("config", "commit.gpgsign", "false")
         self.commit("init")
         self.write(".git/info/exclude", ".serpette/\n")
-        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\n")
+        # A cap of three, so the checks below can tell a slot from the whole queue; the default is `all`.
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nmax_deep_dives: 3\n")
         self.build(ISSUES, PULLS)
 
     def tearDown(self):

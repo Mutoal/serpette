@@ -35,10 +35,10 @@ change_threshold_lines: 200
 # Force a full run after this many days.
 full_run_every_days: 30
 
-# Maximum candidates that go on to investigation in one run. `all` investigates every candidate, and costs accordingly;
-# max_open_pulls below still stops new work. Take this line out and a run that only reports (action: report)
-# investigates all of them, while a run that may change code keeps to 3.
-max_deep_dives: 3
+# Maximum candidates that go on to investigation in one run. `all` investigates every candidate, so a run
+# says what is true of all of them and asks every question at once; max_open_pulls below still stops new work.
+# A number keeps a run cheaper: the candidates below it wait for a later run.
+max_deep_dives: all
 
 # Quiet days (changes under the threshold): how many earlier findings to work on from the ledger.
 # 0 keeps a quiet day free: nothing runs, and the ledger waits for the next incremental or full run.

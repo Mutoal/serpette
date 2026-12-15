@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Every candidate is investigated unless you set a number.** `max_deep_dives` is `all` by default on every run, not only on a report. With a cap of 3, which findings a run looked at depended on the ranking, and the others stayed unchecked. A number in the file still wins, and `max_open_pulls` still stops new work. The test repository is built without the line, so measured runs use the default.
+
 ## 0.3.0
 
 ### Added

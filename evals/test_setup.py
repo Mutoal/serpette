@@ -168,7 +168,7 @@ class Setup(unittest.TestCase):
         self.assertEqual(self.run_script("change_budget.py"), "skip", "and only one")
         plan = self.run_script("run_plan.py")
         self.assertNotIn("next", plan)
-        self.assertEqual(plan["max_deep_dives"], 3, "a run that may change code takes on three findings")
+        self.assertEqual(plan["max_deep_dives"], "all", "a run that may change code investigates every candidate too")
         self.run_script("settings.py", "set", "action", "report")
         self.run_script("settings.py", "set", "max_deep_dives", "2")
         self.assertEqual(self.run_script("run_plan.py")["max_deep_dives"], 2, "a number in the file wins")
