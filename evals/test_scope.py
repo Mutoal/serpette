@@ -193,11 +193,14 @@ class MineInARun(Base):
 
     def test_action_decides_the_phases(self):
         phases = lambda: [p["phase"] for p in self.run_script("run_plan.py")["phases"]]  # noqa: E731
-        self.assertEqual(phases(), ["scan", "fast-lane specify", "fast-lane execute", "fast-lane verify", "triage", "investigate"])
+        self.assertEqual(phases(), ["scan", "fast-lane specify", "fast-lane execute", "fast-lane verify", "triage", "investigate", "ask"])
         self.write(".serpette/config.yaml", MINE + "action: report\n")
-        self.assertEqual(phases(), ["scan", "triage", "investigate"])
+        self.assertEqual(phases(), ["scan", "triage", "investigate", "ask"])
+        asks = next(p for p in self.run_script("run_plan.py")["phases"] if p["phase"] == "ask")
+        self.assertEqual((asks["agent"], asks["model"]), ("serpette-planner", "opus"), "the planner asks, on the plan phase's model")
         self.write(".serpette/config.yaml", MINE + "action: full\n")
         self.assertEqual(phases()[-5:], ["plan", "specify", "execute", "verify", "docs-sync"])
+        self.assertNotIn("ask", phases(), "a run that plans asks in the plan phase")
 
     def test_run_plan_says_what_the_run_covers(self):
         plan = self.run_script("run_plan.py")

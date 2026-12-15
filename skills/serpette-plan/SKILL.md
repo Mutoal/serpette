@@ -39,6 +39,8 @@ For a finding labelled `serpette:needs-human`, split the plan in two: steps that
 
 What a person has to settle goes on the repository's questions list, not only in the plan: run `../serpette-run/scripts/questions.py add` as described in `../serpette-run/references/questions.md`, once per decision, and put the id it returns next to the steps that wait on it. The script says when a question is already open or already answered, so the same thing is not asked twice. A `serpette:needs-human` finding leaves this phase with every waiting step tied to a question id.
 
+When the orchestrator says the phase is `ask`, the run plans nothing: do only the paragraph above. Write no plan, open no issue and change no label; put the questions and report their ids. The plan comes in a later run, once a person has answered.
+
 When the orchestrator passes answers with the issue, plan for the option the person chose and remove `serpette:needs-human`.
 
 ## Output

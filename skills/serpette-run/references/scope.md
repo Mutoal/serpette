@@ -16,7 +16,7 @@ A neighbour is a file that changes together with a touched file or a file of the
 
 | `action` | Phases |
 | --- | --- |
-| `report` | scan, triage, investigate. The fast lane lists what it would remove and removes nothing |
+| `report` | scan, triage, investigate, ask (questions for a person, no plan). The fast lane lists what it would remove and removes nothing |
 | `safe` | The same, and the fast lane runs through specify, execute and verify |
 | `full` | Every phase |
 

@@ -489,6 +489,14 @@ class GitHub:
         mine = [i for i in self.issues() if i["state"] == "open" and "serpette:questions" in i["labels"]]
         return self._read("said", mine[0]["id"]) if mine else None
 
+    def publish_questions(self, text):
+        """Make the text the body of the questions issue, opening it when there is none. Returns its id."""
+        mine = [i for i in self.issues() if i["state"] == "open" and "serpette:questions" in i["labels"]]
+        if not mine:
+            return self.open_issue("serpette: questions for a person", text.rstrip("\n"), labels=("serpette:questions",))
+        self.api.rebody(mine[0]["id"], text)
+        return mine[0]["id"]
+
     def issue_text(self, number):
         try:
             body, comments = self._read("said", number)
