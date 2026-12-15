@@ -13,13 +13,16 @@ from pathlib import Path
 CONFIG = Path(".serpette/config.yaml")
 # A profile is a preset: it supplies these two settings unless the file names them itself.
 PROFILES = {
-    "repo": {"vision": "all", "action": "full"},        # a refactoring group, or the owner of a small repository
+    "repo": {"vision": "all", "action": "full"},        # one person or a small team that owns the whole repository
     "team": {"vision": "area", "action": "full"},       # a team that cleans its own area
     "mine": {"vision": "touched", "action": "safe"},    # a developer trying it on their own work
 }
 RENAMED = {"solo": "repo"}
 # A run starts only when the file names these itself: nobody gets a run they did not choose.
 REQUIRED = ["profile", "platform"]
+# Said after setup and at the end of every run that only reports: the one step from a report to pull requests.
+OFFER = ("Runs report and change nothing while `action` is `report`. To get pull requests for what they confirm: "
+         "`settings.py set action full`, then run serpette again; findings already confirmed are picked up, not looked for twice.")
 SETUP_EXIT = 3
 DEFAULTS = {
     "profile": "repo",
@@ -115,7 +118,7 @@ def require_setup():
     missing = missing_setup()
     if missing:
         if not CONFIG.exists():
-            how = f"has no settings file. Ask the serpette-settings skill to set serpette up; it asks for {', '.join(missing)} and writes the file"
+            how = f"has no settings file. Ask the serpette-settings skill to set serpette up: it proposes the settings ({', '.join(missing)}) from what it sees here and writes the file when you agree"
         else:  # setup writes a new file only: complete this one
             how = ("names no " + " and no ".join(f"`{k}`" for k in missing) + ". Ask the serpette-settings skill to set them, or run "
                    + " and ".join(f"settings.py set {k} <value>" for k in missing))

@@ -97,6 +97,8 @@ Before the summary, run `python scripts/log_cost.py check --run <date> --plan .s
 
 Start with one line from the run plan: profile, vision and its number of files, action, files in reach, and the scope name if there is one; then the plan's `note` if it has one. "Nothing found" means nothing found there.
 
+When the plan has a `next` line (the run only reports), end the summary with it, worded as the plan prints it. When a person is in the conversation, offer to make that change with the `serpette-settings` skill; do not make it unasked, because it is the step from a report to pull requests in their repository.
+
 Run `python scripts/questions.py status` again. Next come its open questions, each as id, question and finding, worded as the script prints them, and say where to answer (the platform file names the place). Then say which answers this run picked up and what it did with each.
 
 Then a short summary: run type, what the fast lane removed and what it held (from `.serpette/fast_lane.json`), findings waiting for a person and branches waiting for a merge (from `backlog.py`), findings outside the reach with their owners (from `backlog.py` and the fast lane's held list), findings confirmed (the issues opened) and findings rejected (the ledger lines added), PRs opened, anything blocked or carried over, net production lines removed (`scripts/net_lines.py`) and cost (`scripts/log_cost.py summary --run <date> --net-lines <n>`). Report the cost as the script prints it: "price unknown" stays "price unknown", an estimate is called an estimate, and neither is ever written as $0.

@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 
 from scope import refuse_unusable, resolve
-from serpette_config import load_config, require_setup
+from serpette_config import OFFER, load_config, require_setup
 from tracker import SCOPE_LABEL
 
 # What a run may do decides which phases it has. `safe` makes only the removals a script has proved.
@@ -56,6 +56,7 @@ def main():
         "fast_lane": lane,
         "fast_lane_max_lines": config["fast_lane_max_lines"],
         "lenses": config["lenses"],
+        **({"next": OFFER} if config["action"] == "report" else {}),
         "phases": [{"phase": phase, "agent": agent, "model": config["models"].get(phase.replace(" ", "-"), config["models"].get(phase.split()[-1], "sonnet")),
                     "when": when}
                    for phase, agent, when in PHASES

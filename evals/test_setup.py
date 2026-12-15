@@ -138,5 +138,38 @@ class Setup(unittest.TestCase):
         self.assertEqual(out["reach_files"], ["payments/totals.py"])
 
 
+    def test_setup_proposes_the_whole_repository_and_a_report_first(self):
+        out = self.run_script("settings.py", "propose")
+        self.assertEqual(out["propose"], {"profile": "repo", "platform": "local", "action": "report"})
+        self.assertTrue(any("no remote" in line for line in out["says"]))
+        self.assertTrue(any("ownership file" in line for line in out["says"]), "the fixture has a CODEOWNERS file")
+        self.assertNotIn("--platform local", out["other_answers"], "not offered when it is already the proposal")
+        self.assertFalse((self.repo / ".serpette/config.yaml").exists(), "proposing writes nothing")
+        self.git("remote", "add", "origin", "https://github.com/example/shop.git")
+        self.assertEqual(self.run_script("settings.py", "propose")["propose"]["platform"], "github")
+        self.git("remote", "set-url", "origin", "https://gitlab.com/example/shop.git")
+        self.assertEqual(self.run_script("settings.py", "propose")["propose"]["platform"], "local", "only GitHub is proposed from a remote")
+
+    def test_a_bare_init_writes_the_proposal_and_the_run_only_reports_and_says_how_to_go_further(self):
+        proposed = self.run_script("settings.py", "propose")["propose"]
+        out = self.run_script("settings.py", "init")
+        self.assertEqual(out["wrote"], proposed, "a yes writes exactly what was shown")
+        self.assertIn("set action full", out["then"])
+        plan = self.run_script("run_plan.py")
+        self.assertEqual([p["phase"] for p in plan["phases"]], ["scan", "triage", "investigate"], "nothing that changes code")
+        self.assertIn("set action full", plan["next"])
+        self.run_script("settings.py", "set", "action", "full")
+        plan = self.run_script("run_plan.py")
+        self.assertNotIn("next", plan)
+        self.assertIn("execute", [p["phase"] for p in plan["phases"]])
+        self.assertIn("already exists", self.run_script("settings.py", "propose", code=2))
+
+    def test_init_keeps_an_answer_the_person_gave_and_mine_gets_no_report_line(self):
+        out = self.run_script("settings.py", "init", "--action", "full")
+        self.assertEqual(out["wrote"], {"profile": "repo", "platform": "local", "action": "full"})
+        self.assertNotIn("then", out)
+        (self.repo / ".serpette/config.yaml").unlink()
+        self.assertEqual(self.run_script("settings.py", "init", "--profile", "mine")["wrote"], {"profile": "mine", "platform": "local"})
+
 if __name__ == "__main__":
     unittest.main()

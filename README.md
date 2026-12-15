@@ -153,15 +153,23 @@ What keeps a run from costing more than it should:
 
 Upgrading from 0.1.0? A run now stops until it is set up; see [CHANGELOG.md](CHANGELOG.md).
 
-Set serpette up before the first run: ask your agent to set serpette up (the `serpette-settings` skill). It looks at the repository, asks who runs serpette, where findings go and whether to propose changes or only report, each with a recommended answer, and writes `.serpette/config.yaml`. Commit that file. A run on a repository that has not been set up stops before it costs anything.
+Set serpette up before the first run: ask your agent to set serpette up (the `serpette-settings` skill). It looks at the repository, proposes the settings in one message and writes `.serpette/config.yaml` when you agree. Commit that file. A run on a repository that has not been set up stops before it costs anything.
+
+Setup is built for one person or a small team that owns the whole repository. It proposes three things:
+
+- **The whole repository** (`profile: repo`): everything is read, and a change can be proposed anywhere.
+- **Findings on GitHub** when the repository is hosted there, otherwise in files on your machine (`platform`).
+- **A report first** (`action: report`): the first runs list what they confirm and change nothing. When you have seen a report, `action: full` turns pull requests on, and the findings already confirmed are picked up, not looked for again.
+
+Say so at setup if you want pull requests from the first run, or one of the other profiles:
 
 | `profile` | Reads | May change | For |
 | --- | --- | --- | --- |
-| `repo` (recommended) | the whole repository | any file; owners are listed on its pull requests | a refactoring or platform group; the owner of a small repository |
-| `team` | your team's area, and the files that share knowledge with it | your team's area only | a team that cleans its own area |
+| `repo` (what setup proposes) | the whole repository | any file; owners are listed on its pull requests | one person or a small team that owns the whole repository |
+| `team` | your team's area, and the files that share knowledge with it | your team's area only | a team that owns part of a shared repository |
 | `mine` | what you touched lately, plus neighbours | script-proven removals in your files | a developer trying it on their own work |
 
-The whole repository is recommended because large clean-ups are done from above: one rule copied into several teams' code is only seen, and only fixed, from there. Owners named in `CODEOWNERS` are listed on findings and pull requests, in backticks so serpette notifies nobody; your repository's own code-owner review rules still apply. On any profile, `action: report` gives findings without changes and `action: safe` makes only the removals a script can prove. A team's area is set with `scope` (paths) or `owner` (its names in `CODEOWNERS`); with `owner` set, a run never changes a file `CODEOWNERS` gives to someone else. Several teams can run serpette on one repository without sharing state, each with its own `scope_name`. The rules are in [scope.md](skills/serpette-run/references/scope.md).
+The whole repository is proposed because one rule copied into several places is only seen, and only fixed, from above. Owners named in `CODEOWNERS` are listed on findings and pull requests, in backticks so serpette notifies nobody; your repository's own code-owner review rules still apply. On any profile, `action: report` gives findings without changes and `action: safe` makes only the removals a script can prove. A team's area is set with `scope` (paths) or `owner` (its names in `CODEOWNERS`); with `owner` set, a run never changes a file `CODEOWNERS` gives to someone else. Several teams can run serpette on one repository without sharing state, each with its own `scope_name`. The rules are in [scope.md](skills/serpette-run/references/scope.md).
 
 Ask your agent to show or change a serpette setting (the `serpette-settings` skill): how many findings a run investigates (`all` lifts the cap), the model for each phase or one model for all of them, thresholds and full-run frequency. A script checks each value before writing it to `.serpette/config.yaml`.
 

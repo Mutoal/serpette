@@ -548,3 +548,8 @@ What this says:
 
 Limits: one model, three runs, twenty requests written by the people who wrote the description, and a plugin loaded alone. With other skills installed the rate can only be lower. The five measurements cost $11.22.
 
+## 2026-12-15: setup for one owner or a small team
+
+Setup used to ask up to four questions one at a time, starting with who runs serpette. It now proposes one set of answers (`profile: repo`, the platform read from the remote, `action: report`) and asks once. `python evals/test_setup.py` checks the proposal, that a bare `init` writes exactly it, and that the run plan for it stops after investigate and carries the line that says how to turn pull requests on.
+
+Not measured: a model following the new setup text, and a report-first run followed by a run with `action: full` on the fixture. The fixture is built with `profile: repo` and no `action` line, so measured runs still make full changes and stay comparable with earlier ones.

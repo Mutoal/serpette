@@ -4,8 +4,10 @@
   settings.py show             every setting: its value, its default, what it takes, what it does
   settings.py set KEY VALUE    check the value and write the one line to .serpette/config.yaml
   settings.py reset KEY        take the line out, so the default applies again
-  settings.py init --profile P --platform P [--action A] [--scope PATHS] [--owner NAMES] [--scope-name N]
-                               setup: write a new file from the answers; refused when one exists
+  settings.py propose          setup, step one: the settings serpette would start with here, from what it can see
+  settings.py init [--profile P] [--platform P] [--action A] [--scope PATHS] [--owner NAMES] [--scope-name N]
+                               setup, step two: write a new file; anything not given is what `propose` printed.
+                               Refused when a file exists
 
 A model per phase is `models.<phase>`; `models.all` sets every phase that has no line of its own.
 A list is given with commas. The file is created when it is not there, and nothing else in it is
@@ -20,7 +22,7 @@ import subprocess
 import sys
 
 from scope import combination_problems, ownership, resolve
-from serpette_config import CONFIG, DEFAULTS, PROFILES, RENAMED, REQUIRED, load_config
+from serpette_config import CONFIG, DEFAULTS, OFFER, PROFILES, RENAMED, REQUIRED, load_config
 
 MODELS = ["haiku", "sonnet", "opus", "fable"]
 PROFILE_KEYS = {key for preset in PROFILES.values() for key in preset}  # the settings a profile supplies
@@ -29,8 +31,8 @@ MODEL_CAUTION = ("serpette's results were measured with the default models{defau
                  "expect a different cost and a different spread between runs.")
 # key: (what it takes, what it does, a caution to pass on when it is changed or None)
 SETTINGS = {
-    "profile": (list(PROFILES), "A preset for vision and action: repo (the whole repository, full changes: a refactoring group "
-                                "or the owner of a small repository), team (one area) or mine (your own recent work).", None),
+    "profile": (list(PROFILES), "A preset for vision and action: repo (the whole repository: one person or a small team that "
+                                "owns all of it), team (one area of a shared repository) or mine (your own recent work).", None),
     "vision": (["touched", "area", "all"], "Where a run reads: what you touched and its neighbours, the area in `scope` or "
                                            "`owner`, or the whole repository.",
                "The reading pass and the investigations are paid per file read: a wider vision costs more on every run."),
@@ -230,11 +232,56 @@ def cmd_reset(args):
     print(json.dumps({"key": key, "was": was, "now": current(key, load_config(), *lines_of()), "file": str(CONFIG)}, indent=2))
 
 
+# What setup starts from: one person or a small team that owns the whole repository, and a first run that only reports.
+FIRST_ACTION = {"repo": "report", "team": "report"}  # `mine` already makes only script-proven removals
+
+
+def seen_platform():
+    """Where findings would go, from the remote: GitHub when the repository is hosted there, this machine otherwise."""
+    remote = subprocess.run(["git", "remote", "-v"], capture_output=True, text=True).stdout
+    return ("github" if re.search(r"github\.com[:/]", remote) else "local"), remote
+
+
+def proposal(profile=None, platform=None, action=None):
+    profile = profile or "repo"
+    seen, remote = seen_platform()
+    out = {"profile": profile, "platform": platform or seen}
+    if action or profile in FIRST_ACTION:
+        out["action"] = action or FIRST_ACTION[profile]
+    return out, seen, remote
+
+
+def cmd_propose(args):
+    if CONFIG.exists():
+        refuse(f"{CONFIG} already exists: serpette is set up here. See it with `show`, change one setting with `set`.")
+    values, seen, remote = proposal()
+    owners = ownership()
+    where = {"github": "issues and pull requests on GitHub, because the repository is hosted there",
+             "local": "files under .serpette/ on this machine, because " + ("the remote is not on GitHub" if remote.strip()
+                                                                           else "the repository has no remote")}[seen]
+    print(json.dumps({
+        "propose": values,
+        "says": [
+            "Reads the whole repository, and may propose a change anywhere in it.",
+            f"Findings go to {where}.",
+            "The first runs report what they find and change nothing. One setting turns pull requests on when you have seen a report.",
+        ] + (["The repository has an ownership file: owners are listed on findings and pull requests, and do not limit what a run reads or changes."]
+             if owners else []),
+        "write_with": "settings.py init",
+        "other_answers": {
+            "--action full": "pull requests from the first run",
+            **({"--platform local": "keep everything on this machine"} if seen != "local" else {}),
+            "--profile team": "one team's area of a shared repository; needs --scope or --owner",
+            "--profile mine": "only script-proven removals in files you changed yourself",
+        },
+    }, indent=2))
+
+
 def cmd_init(args):
     if CONFIG.exists():
         refuse(f"{CONFIG} already exists: change one setting at a time with `set`. Nothing was written.")
-    answers = {"profile": args.profile, "platform": args.platform, "action": args.action, "scope": args.scope,
-               "owner": args.owner, "scope_name": args.scope_name}
+    start, _, _ = proposal(args.profile, args.platform, args.action)
+    answers = {**start, "scope": args.scope, "owner": args.owner, "scope_name": args.scope_name}
     values = {key: checked(key, text) for key, text in answers.items() if text is not None}
     stray = [key for key in AREA_ANSWERS if key in values]
     if stray and values["profile"] != "team":
@@ -254,7 +301,8 @@ def cmd_init(args):
     config = load_config()
     print(json.dumps({"file": str(CONFIG), "wrote": values,
                       "profile_sets": {k: config[k] for k in PROFILES[values["profile"]] if k not in values},
-                      "next": "commit the file, so that scheduled runs and colleagues use the same settings"}, indent=2))
+                      "next": "commit the file, so that scheduled runs and colleagues use the same settings",
+                      **({"then": OFFER} if config["action"] == "report" else {})}, indent=2))
 
 
 def main():
@@ -266,12 +314,11 @@ def main():
     p.add_argument("value")
     sub.add_parser("reset").add_argument("key")
     p = sub.add_parser("init")
-    p.add_argument("--profile", required=True)
-    p.add_argument("--platform", required=True)
-    for name in ("--action", "--scope", "--owner", "--scope-name"):
+    sub.add_parser("propose")
+    for name in ("--profile", "--platform", "--action", "--scope", "--owner", "--scope-name"):
         p.add_argument(name)
     args = parser.parse_args()
-    {"show": cmd_show, "set": cmd_set, "reset": cmd_reset, "init": cmd_init}[args.command](args)
+    {"show": cmd_show, "set": cmd_set, "reset": cmd_reset, "propose": cmd_propose, "init": cmd_init}[args.command](args)
 
 
 if __name__ == "__main__":
