@@ -603,3 +603,24 @@ A fresh copy, set up with a bare `settings.py init` and nothing else, so `action
 The four rejections each give a reason from the repository: the retailer lists are separate rules with decision records, the hardcoded year and periods have one definition each, the service layer is a deliberate seam, and `ApiError` is used in its own file. None of the four traps was proposed for removal; the two rounding rules came back as a question for a person, not as a merge.
 
 The measured cost is 9% under the harness's final figure because `log_cost.py harness` runs before the summary and the calls after it are not in it. Against run 1 of the pair above: 11 findings for $1.82, where a cap of 3 gave 3 for $0.89.
+
+## 2026-12-15: the full run after that report, twice
+
+The copy above, with `settings.py set action full` and nothing else, then one headless run, orchestrator on Sonnet. The first attempt showed two faults; the second is the same state run again after they were fixed. One run each: nothing here says anything about spread.
+
+### First attempt: nothing planned
+
+| | |
+| --- | --- |
+| Run type the script chose | full (action had left report) |
+| Work list before the fast lane | 002, 003, 004 at plan, as the script check predicted |
+| Work list when `take` ran | 013, 014, 015 at execute: the fast-lane groups |
+| Findings of the report planned | 0 of 11 |
+| Questions asked | 0; nine findings still wait for a person with no question |
+| Code changed | 4 fast-lane branches, 43 net production lines by the run's count |
+| Cost the harness reported | $1.24 |
+| Cost the log gave, measured | $1.17 |
+
+- **The fast lane used the run's slots.** `SKILL.md` says fast-lane groups do not count against `max_deep_dives`; `backlog.py take` counted them. The four groups were executed and verified before `take` ran and still read as part-way, so three of them took the three slots and the report's findings were never planned. `take` now lists a fast-lane group without giving it a slot.
+- **On the local tracker nothing was recorded.** All four implementers tried `gh pr create`, found no remote and wrote no pull file; all four verifiers passed the change and wrote no review, "because there is no remote here". In the pair of runs further up, the same phases wrote both. The tracker script now takes the branch as the pull request and writes the file when a phase did not, and the verdict is one script call on either tracker, `backlog.py review`, named in the verify skill.
+- The cost log was 6% under the harness's figure, for the reason given above.
