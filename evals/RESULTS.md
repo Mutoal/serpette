@@ -584,3 +584,22 @@ What it showed, and what was changed because of it:
 - Not scored: how many of the 19 problems run 1's scan named. Run 2's scan overwrote the file before it was saved.
 
 Still open from this pair: labels are applied by the orchestrator because verifiers cannot edit them; the orchestrator's summary gave 69 net lines where the scorer counts 66; and after a run that takes three findings, the others wait until enough code changes or `quiet_day_backlog` is set.
+
+## 2026-12-15: a report with exactly what setup writes
+
+A fresh copy, set up with a bare `settings.py init` and nothing else, so `action: report` and no cap on investigations. One run, headless, orchestrator on Sonnet.
+
+| | |
+| --- | --- |
+| Scan found | 19 of 19 |
+| Candidates investigated | 15 |
+| Confirmed / rejected | 11 / 4 |
+| Confirmed and needing a person's decision | 9 |
+| Code changed | none; `git status` clean |
+| Cost the harness reported | $1.82 |
+| Cost the log gave, measured | $1.65 |
+| Minutes | about 4; the investigators ran in parallel |
+
+The four rejections each give a reason from the repository: the retailer lists are separate rules with decision records, the hardcoded year and periods have one definition each, the service layer is a deliberate seam, and `ApiError` is used in its own file. None of the four traps was proposed for removal; the two rounding rules came back as a question for a person, not as a merge.
+
+The measured cost is 9% under the harness's final figure because `log_cost.py harness` runs before the summary and the calls after it are not in it. Against run 1 of the pair above: 11 findings for $1.82, where a cap of 3 gave 3 for $0.89.
