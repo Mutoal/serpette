@@ -1,7 +1,7 @@
 {
   "name": "@mutoal/serpette",
   "version": "0.2.1",
-  "description": "Agent skills that prune a codebase: find and remove the bloat AI coding agents leave behind, in small verified steps, on a schedule.",
+  "description": "Finds the duplicate code and conflicting rules AI coding agents leave behind, and fixes them in small, tested pull requests.",
   "license": "MIT",
   "publishConfig": {
     "access": "public"
@@ -17,14 +17,16 @@
   },
   "keywords": [
     "agent-skills",
+    "claude-code",
+    "claude-code-plugin",
     "refactoring",
     "code-quality",
+    "tech-debt",
     "technical-debt",
-    "dead-code",
+    "duplicate-code",
     "duplication",
-    "claude-code",
-    "codex",
-    "cursor"
+    "dead-code",
+    "ai-slop"
   ],
   "files": [
     ".claude-plugin",

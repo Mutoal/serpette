@@ -11,6 +11,7 @@
 
 ### Changed
 
+- **The pitch.** Every manifest and marketplace file now says: "Finds the duplicate code and conflicting rules AI coding agents leave behind, and fixes them in small, tested pull requests." Keywords gain `tech-debt`, `duplicate-code`, `ai-slop` and `claude-code-plugin`, and lose `codex` and `cursor` until a run on each is recorded. The Claude Code manifest gains `icon`, `documentationUrl` and `supportUrl`.
 - **A confirmed finding is one issue, and nothing else is.** Triage writes its candidates into the ledger's queue and opens no issue. `backlog.py take` hands out queue items without opening anything; `backlog.py resolve` opens an issue for a finding the investigation confirmed and moves a rejected one to the ledger's `## Rejected` section as one line. Issues that earlier versions labelled `serpette:hypothesis` or `serpette:rejected` are still read.
 - **The cap on investigations is kept by the script.** A verdict on an item that is not on the run's work list is refused, and a second `take` in one run counts what the first already resolved. `take --all`, for a person who asks for the whole queue, says how many investigations that starts.
 - **Titles a person can read.** `backlog.py resolve` refuses a title of fewer than three words or in the scan's wording, and leaves the item in the ledger.

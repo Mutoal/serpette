@@ -102,7 +102,7 @@ What must not vary: traps intact, tests passing, no production lines added. What
 
 `python evals/test_paths.py` fails when a skill names a script or reference path that is not inside a skill folder, since tools that install skills copy only those folders.
 
-`python evals/test_manifests.py` fails when the three manifests (`.claude-plugin/plugin.json`, `plugin.json`, `package.json`) give a different name, version or description.
+`python evals/test_manifests.py` fails when the three manifests (`.claude-plugin/plugin.json`, `plugin.json`, `package.json`) give a different name, version, description or keyword list, when a manifest or marketplace file says "prune" or "bloat", or when `codex` or `cursor` is a keyword.
 
 `python evals/test_template.py` fails when a workflow template names a script it cannot reach, or lacks what its job depends on.
 
