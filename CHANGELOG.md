@@ -10,6 +10,10 @@
 
 ### Changed
 
+- **A confirmed finding is one issue, and nothing else is.** Triage writes its candidates into the ledger's queue and opens no issue. `backlog.py take` hands out queue items without opening anything; `backlog.py resolve` opens an issue for a finding the investigation confirmed and moves a rejected one to the ledger's `## Rejected` section as one line. Issues that earlier versions labelled `serpette:hypothesis` or `serpette:rejected` are still read.
+- **The cap on investigations is kept by the script.** A verdict on an item that is not on the run's work list is refused, and a second `take` in one run counts what the first already resolved. `take --all`, for a person who asks for the whole queue, says how many investigations that starts.
+- **Titles a person can read.** `backlog.py resolve` refuses a title of fewer than three words or in the scan's wording, and leaves the item in the ledger.
+
 - **A shared name is a lead, not a finding.** Two definitions that share a name and less than `same_name_min_similarity` (default 30 percent) of their body are kept as a lead for the reading pass and are never ranked as a candidate. A name shared with a test file, or by methods of two differently named classes, is not reported at all. On one large application 39 of 41 queued findings of this form were unrelated code.
 
 ## 0.2.1

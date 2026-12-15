@@ -8,7 +8,7 @@ Everything lives under `.serpette/` in the target repo. Keep that folder out of 
 | --- | --- |
 | List findings | `python scripts/backlog.py` (in the `serpette-run` skill's folder): the tracker sorted into blocked, waiting for a person, waiting for a merge, part-way, rejected and queued |
 | Ledger issue | The one issue file with `labels: [serpette:ledger]`, kept for the life of the repository, with `## Queue`, `## Held` and `## Rejected` sections |
-| Open issue | Write `.serpette/issues/<NNN>-<slug>.md`, numbered from 001 |
+| Open issue | Only a confirmed finding is an issue. `python scripts/backlog.py resolve` writes `.serpette/issues/<NNN>-<slug>.md` for it; the ledger, a fast-lane group and a split are written by hand in the same form, numbered from 001 |
 | Split a finding | A new issue file with `parent: <NNN>` and a stage label of its own. Steps of a spec are never issue files |
 | Comment | Append under `## Comments` with a `### <phase>, <date>` heading |
 | Change label | Edit the `labels` line |
@@ -27,7 +27,7 @@ The review is a separate file so the verifier never has to open the implementer'
 ---
 id: 004
 title: Net revenue is computed four ways
-labels: [serpette:hypothesis]
+labels: [serpette:confirmed]
 state: open
 parent:
 ---

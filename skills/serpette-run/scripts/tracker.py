@@ -10,7 +10,7 @@ rules are the same on every platform. Both trackers give:
   reviewed(issue_id)           a verifier has left a review
   mark_merged(pull)            remember that a person merged it
   close(issue, note)           close with a note saying why
-  open_issue(title, body)      a new hypothesis issue; returns its id
+  open_issue(title, body, labels)  a new issue with those labels; returns its id
   replace_in_body(issue, old, new)
   own_merged_lines(since)      lines that serpette's own merged branches changed since a commit
   issue_text(number)           everything written in one issue, "" when there is none
@@ -118,11 +118,11 @@ class Local:
         with issue["path"].open("a") as handle:
             handle.write(f"\n### sync, {dt.date.today().isoformat()}\n{note}\n")
 
-    def open_issue(self, title, body):
+    def open_issue(self, title, body, labels=("serpette:hypothesis",)):
         number = max([int(i["id"]) for i in load("issues") if i.get("id", "").isdigit()], default=0) + 1
         slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-")
         (STATE / "issues" / f"{number:03d}-{slug}.md").write_text(
-            f"---\nid: {number:03d}\ntitle: {title}\nlabels: [serpette:hypothesis]\nstate: open\nparent:\n---\n\n"
+            f"---\nid: {number:03d}\ntitle: {title}\nlabels: [{', '.join(labels)}]\nstate: open\nparent:\n---\n\n"
             f"{body}\n\n## Comments\n")
         return f"{number:03d}"
 
@@ -268,9 +268,9 @@ class GitHub:
         gh("issue", "close", issue["id"], "--comment", note)
         issue["state"] = "closed"
 
-    def open_issue(self, title, body):
-        url = gh_file(body + "\n", "issue", "create", "--title", title, "--label", "serpette:hypothesis",
-                      *(["--label", self.scope_label] if self.scope_label else []))
+    def open_issue(self, title, body, labels=("serpette:hypothesis",)):
+        url = gh_file(body + "\n", "issue", "create", "--title", title,
+                      *[part for label in [*labels, self.scope_label] if label for part in ("--label", label)])
         return url.strip().rsplit("/", 1)[-1]
 
     def replace_in_body(self, issue, old, new):

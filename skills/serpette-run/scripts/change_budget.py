@@ -88,6 +88,7 @@ def main():
             state["last_full_run_date"] = today.isoformat()
         STATE_DIR.mkdir(exist_ok=True)
         STATE.write_text(json.dumps(state, indent=2) + "\n")
+        (STATE_DIR / "taken.json").unlink(missing_ok=True)  # the run is over: the next one gets its own slots
         print(f"recorded {args.record} run at {head[:7]}")
         return
 

@@ -497,3 +497,19 @@ Two later pull requests changed the files that held the unreached tests without 
 Limits: the comparison is exact after whitespace, so a paste with a renamed variable passes. Tests are counted from the source and not collected by a runner, so a parametrised test counts once.
 
 Not measured: a full run with a model with the checks in place.
+
+## 2026-12-15: an issue only for a confirmed finding (#20)
+
+On a 66,000-line FastAPI and React application, one backlog run in which a person asked for the whole queue turned all 73 queued items into issues in three minutes and closed 67 as rejected within ten: 84 issues in a night for 13 pull requests. Titles were the scan's own strings.
+
+Triage now opens no issue, `backlog.py take` hands out queue items without writing to the tracker, and `backlog.py resolve` records each verdict: an issue for a confirmed finding, one line under `## Rejected` in the ledger for a rejected one. `python evals/test_backlog.py` checks this on the local tracker and on the GitHub stub (66 checks, 14 of them new or changed).
+
+| The same night, replayed by the rules | Before | After |
+| --- | --- | --- |
+| Issues opened for 73 queued items, 6 of them confirmed | 73 | 6 |
+| Writes to the tracker when the items are taken | 146 (a create and a ledger edit each) | 0 |
+| Where the 67 rejections are read | 67 closed issues | 67 lines in the ledger |
+
+The "after" column is what the scripts do for those verdicts, not a run that was repeated.
+
+Not measured: a full run and a backlog run with a model on the test repository, with the number of issues opened. The triager and the investigator now follow different instructions (queue entries instead of hypothesis issues, a script call instead of labels), and how reliably they do is unknown until those runs are recorded here.

@@ -4,11 +4,11 @@ Same abstract operations, mapped to the `glab` CLI.
 
 | Operation | Command |
 | --- | --- |
-| List findings | `glab issue list --label serpette:hypothesis --all` |
-| Open issue | `glab issue create --title ... --description ... --label serpette:hypothesis` |
+| List findings | `glab issue list --label serpette:confirmed --all`, and the ledger issue (`--label serpette:ledger`) for the queue and what was rejected |
+| Open issue | Only for a finding an investigation confirmed: `glab issue create --title ... --description ... --label serpette:confirmed`. `backlog.py` does not write to GitLab, so the investigator opens it by hand and adds the rejected ones to the ledger's `## Rejected` section |
 | Split a finding | A new issue whose description starts with the line `Part of #N`, with a stage label of its own |
 | Comment | `glab issue note N --message ...` |
-| Change label | `glab issue update N --label serpette:confirmed --unlabel serpette:hypothesis` |
+| Change label | `glab issue update N --label serpette:specified --unlabel serpette:confirmed` |
 | Open MR | `glab mr create --title ... --description ... --label serpette`, with a line `Owners:` listing what `python scripts/scope.py owners <changed files>` prints, in backticks |
 | Review | `glab mr approve N` / `glab mr note N --message ...` |
 

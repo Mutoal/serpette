@@ -52,7 +52,7 @@ Run `python scripts/run_plan.py --run-type <type>`. It prints the settings and t
 
 The plan also says what this run covers: `vision` is where it reads, `action` what it may do, and `reach_files` how many files it may change (`references/scope.md`). The phases it lists are the only ones this run has. With `action: report` there is no change at all, and with `safe` only the fast lane changes code: do not add a phase the plan leaves out, however easy a fix looks, because the person chose how far a run may go before it started.
 
-Once triage has finished (straight away on a backlog run), run `python scripts/backlog.py take --run-type <type>`. Its `work` list is the whole of this run's work from investigate onward: those issues, each starting at the phase it names, plus any issue the planner splits off from one of them, and no others. It fills the run's slots with findings an earlier run left part-way, then this run's new hypotheses, then the ledger queue from the top, which it turns into hypothesis issues itself. A finding that already has a branch waiting for a merge is finished as far as a run is concerned: do not reopen it, redo it or build on its branch. The same goes for one whose pull request a person closed without merging (`declined`): that was a person's answer. If `work` is empty, say why (the output's `stopped`) and go to docs-sync.
+Once triage has finished (straight away on a backlog run), run `python scripts/backlog.py take --run-type <type>`. Its `work` list is the whole of this run's work from investigate onward: those issues, each starting at the phase it names, plus any issue the planner splits off from one of them, and no others. It fills the run's slots with findings an earlier run left part-way, then the ledger queue from the top, where triage put this run's candidates. A queue item has no issue: the investigator records its verdict with `backlog.py resolve`, which opens an issue only for a confirmed finding and prints its number, and moves a rejected one to the ledger's `## Rejected` section. The script keeps the cap: it refuses a verdict on an item that is not on this run's work list. When a person in the conversation asks for the whole queue, add `--all`; the output's `note` says how many investigations that starts, and you say that number to the person before dispatching any. Never add `--all` on your own, and never in a scheduled or headless run. A finding that already has a branch waiting for a merge is finished as far as a run is concerned: do not reopen it, redo it or build on its branch. The same goes for one whose pull request a person closed without merging (`declined`): that was a person's answer. If `work` is empty, say why (the output's `stopped`) and go to docs-sync.
 
 Separation is what makes the result trustworthy: nobody grades their own work. Give each agent only these inputs:
 
@@ -62,14 +62,14 @@ Separation is what makes the result trustworthy: nobody grades their own work. G
 | fast-lane specify | one group's issue body file and its `branch_suffix` |
 | fast-lane execute, verify | as execute and verify below |
 | triage | signals file, findings ledger, `.serpette/fast_lane.json` |
-| investigate | one hypothesis issue |
+| investigate | one work item: a ledger queue item (its number and text), or an issue number when the work list gives one |
 | plan | one confirmed issue |
 | specify | one planned issue |
 | execute | one specified issue |
 | verify | issue number and PR number only |
 | docs-sync | files and symbols the run changed, issues from this run |
 
-After triage, run `python scripts/scan.py --account` yourself. It checks that every signal ended in exactly one place: a hypothesis issue, the ledger issue, or a discard with a reason. If it refuses, send its output back to the triager to fix, and check again. Do not dispatch investigate until it passes; if it still refuses after two rounds, stop there and report the signal ids it names.
+After triage, run `python scripts/scan.py --account` yourself. It checks that every signal ended in exactly one place: the ledger issue, an issue an earlier run opened, or a discard with a reason. If it refuses, send its output back to the triager to fix, and check again. Do not dispatch investigate until it passes; if it still refuses after two rounds, stop there and report the signal ids it names.
 
 In Claude Code the agents ship with the plugin, each limited to the tools its phase needs. In other tools, start a fresh session per phase with the same inputs. The verifier must never share a session with the implementer.
 
@@ -91,7 +91,7 @@ Before the summary, run `python scripts/log_cost.py check --run <date> --plan .s
 
 ## 7. Record the run
 
-`python scripts/change_budget.py --record backlog|incremental|full`, then `python scripts/run_state.py save`. If the save fails, say so in the summary with its message: the run stands, but the next one will not know about it. Make sure rejected hypotheses are closed with their reason so the next run does not re-flag them.
+`python scripts/change_budget.py --record backlog|incremental|full`, then `python scripts/run_state.py save`. If the save fails, say so in the summary with its message: the run stands, but the next one will not know about it. Every investigated item must have a verdict recorded with `backlog.py resolve` by now, so the next run does not take it again.
 
 ## Output
 
@@ -99,7 +99,7 @@ Start with one line from the run plan: profile, vision and its number of files, 
 
 Run `python scripts/questions.py status` again. Next come its open questions, each as id, question and finding, worded as the script prints them, and say where to answer (the platform file names the place). Then say which answers this run picked up and what it did with each.
 
-Then a short summary: run type, what the fast lane removed and what it held (from `.serpette/fast_lane.json`), findings waiting for a person and branches waiting for a merge (from `backlog.py`), findings outside the reach with their owners (from `backlog.py` and the fast lane's held list), findings opened, PRs opened, anything blocked or carried over, net production lines removed (`scripts/net_lines.py`) and cost (`scripts/log_cost.py summary --run <date> --net-lines <n>`). Report the cost as the script prints it: "price unknown" stays "price unknown", an estimate is called an estimate, and neither is ever written as $0.
+Then a short summary: run type, what the fast lane removed and what it held (from `.serpette/fast_lane.json`), findings waiting for a person and branches waiting for a merge (from `backlog.py`), findings outside the reach with their owners (from `backlog.py` and the fast lane's held list), findings confirmed (the issues opened) and findings rejected (the ledger lines added), PRs opened, anything blocked or carried over, net production lines removed (`scripts/net_lines.py`) and cost (`scripts/log_cost.py summary --run <date> --net-lines <n>`). Report the cost as the script prints it: "price unknown" stays "price unknown", an estimate is called an estimate, and neither is ever written as $0.
 
 End with bugs noticed in passing, if any (see below).
 
