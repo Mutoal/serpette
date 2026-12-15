@@ -215,6 +215,17 @@ def take(out, cfg, where, entries, run_type, everything=False):
                                  "items": [[w["ledger"], w["item"]] for w in work if "item" in w]}) + "\n")
 
 
+def kind_line(signals):
+    """`Kind: <kind>` for the scoreboard, from this run's signals; nothing when they cannot be read.
+    Two copies of a rule that disagree outrank the rest, then copies that agree."""
+    try:
+        kinds = {s["kind"] for s in json.loads(Path(".serpette/signals.json").read_text()) if s["id"] in signals}
+    except (OSError, ValueError):
+        return ""
+    order = ["knowledge-drift", "knowledge-duplicate"] + sorted(kinds)
+    return f"Kind: {next(k for k in order if k in kinds)}\n\n" if kinds else ""
+
+
 def resolve(args):
     """Record the verdict on one queue item this run took: an issue when confirmed, a ledger line when rejected."""
     refuse = lambda message: sys.exit(f"backlog.py resolve: {message} Nothing was written.")  # noqa: E731
@@ -236,7 +247,7 @@ def resolve(args):
         if not args.evidence:
             refuse("a confirmed finding needs --evidence FILE: what was checked and what the single source of truth should be.")
         evidence = Path(args.evidence).read_text().strip()
-        ident = where.open_issue(title, f"{item['text']}\n\n## Investigation\n\n{evidence}\n\nConfirmed from ledger issue "
+        ident = where.open_issue(title, f"{kind_line(signals)}{item['text']}\n\n## Investigation\n\n{evidence}\n\nConfirmed from ledger issue "
                                         f"{ledger['id']}, queue item {item['number']}, on {today}.",
                                  ["serpette:confirmed"] + (["serpette:needs-human"] if args.needs_human else []))
         body = ledger["body"].replace(item["raw"], f"{item['number']}. Promoted to issue {ident} on {today}: {title}\n\n", 1)

@@ -513,3 +513,16 @@ Triage now opens no issue, `backlog.py take` hands out queue items without writi
 The "after" column is what the scripts do for those verdicts, not a run that was repeated.
 
 Not measured: a full run and a backlog run with a model on the test repository, with the number of issues opened. The triager and the investigator now follow different instructions (queue entries instead of hypothesis issues, a script call instead of labels), and how reliably they do is unknown until those runs are recorded here.
+
+## 2026-12-15: a scoreboard counted by script (#24)
+
+`scoreboard.py` prints seven lines in a fixed order, and `run_state.py save` puts them on the state branch's page (`.serpette/scoreboard.md` on the local platform). `python evals/test_backlog.py` builds one situation on both trackers and compares the whole table; it also checks that two saves give the same bytes, that a cost is folded into the running total once, and that a tracker which cannot be read gives seven lines of "not recorded".
+
+How each line is counted, and where it falls short:
+
+- Rules given one definition counts merged pull requests whose issue has a `Kind:` line naming a knowledge signal. `backlog.py resolve` writes that line from this run's signals. Issues opened before this change have none, and the line says so in brackets.
+- Net lines come from the merge commit against its first parent on GitHub, and from the branch against the commit it was cut from on the local platform. A merge commit that a shallow checkout does not hold gives "not recorded" for the whole line.
+- Cost is a running total kept in the run state, because the cost log does not survive a fresh checkout. It starts when this version first saves; earlier runs are not in it.
+- "Since" is the first run recorded by this version, not the first run ever.
+
+Not measured: the scoreboard on a real GitHub repository. The GitHub side is checked against `stub_gh.py` only.

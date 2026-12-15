@@ -224,6 +224,44 @@ class Rules:
         out = self.run_script("backlog.py", "take", "--run-type", "full")
         self.assertIn((6, "investigate"), [(int(w["issue"]), w["start_at"]) for w in out["work"] if "issue" in w])
 
+    BOARD = ("| | |\n| --- | --- |\n"
+             "| Pull requests merged / opened | 1 / 2 |\n"
+             "| Rules given one definition | 1 |\n"
+             "| Questions answered / asked | 1 / 2 |\n"
+             "| Findings confirmed / rejected | 3 / 1 |\n"
+             "| Net lines added (+) or removed (-) | production -4, tests 0, docs 0 |\n"
+             "| Cost | $2.00 in total, $2.00 per merged pull request |\n"
+             "| Since | 2026-07-01 |\n")
+
+    def known_situation(self):
+        """One pull merged for a rule that had two definitions, one waiting, one finding rejected, two questions, one answered."""
+        self.rewrite(2, "Signals: S-aaaa1111", "Kind: knowledge-drift\n\nSignals: S-aaaa1111")
+        self.run_script("backlog.py", "take", "--run-type", "full")
+        self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "rejected", "--reason", "kept on purpose")
+        self.label(3, "serpette:needs-human")
+        for about, question in (("app/a.py#a", "Is a() meant to return 1?"), ("app/c.py#c", "Is c() still used by the partner feed?")):
+            self.run_script("questions.py", "add", "--kind", "intended", "--about", about, "--finding", "3",
+                            "--why", "The plan waits on this.", "--question", question)
+        asked = self.repo / ".serpette/questions.md"
+        asked.write_text(asked.read_text().replace("- [ ] A:", "- [x] A:", 1))
+        self.publish_questions()
+        self.write(".serpette/state.json", json.dumps({"first_run_date": "2026-07-01", "cost": {
+            "usd": 2.0, "tokens": 1000000, "calls": 1, "unpriced_calls": 0, "through": "2026-07-01T00:00:00+00:00"}}))
+
+    def test_the_scoreboard_counts_a_known_situation(self):
+        self.known_situation()
+        self.assertEqual(self.run_script("scoreboard.py") + "\n", self.BOARD)
+        self.assertEqual(self.run_script("scoreboard.py") + "\n", self.BOARD, "the same state gives the same text")
+
+    def test_the_scoreboard_never_prints_zero_for_what_nobody_counted(self):
+        self.known_situation()
+        self.rewrite(2, "Kind: knowledge-drift\n\n", "")
+        (self.repo / ".serpette/state.json").unlink()
+        board = self.run_script("scoreboard.py")
+        for line in ("| Rules given one definition | not recorded |", "| Cost | not recorded |", "| Since | not recorded |"):
+            self.assertIn(line, board)
+        self.assertIn("| Pull requests merged / opened | 1 / 2 |", board, "what can be counted still is")
+
     def test_quiet_day_takes_only_what_the_setting_allows(self):
         self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nquiet_day_backlog: 1\n")
         out = self.run_script("backlog.py", "take", "--run-type", "backlog")
@@ -309,6 +347,22 @@ class LocalTracker(Rules, Base):
     def count_issues(self):
         return len(list((self.repo / ".serpette/issues").glob("*.md")))
 
+    def publish_questions(self):
+        pass  # on the local platform the file is the list
+
+    def test_saving_writes_the_scoreboard_to_a_file_and_counts_each_cost_once(self):
+        self.known_situation()
+        (self.repo / ".serpette/state.json").write_text(json.dumps({"first_run_date": "2026-07-01"}))
+        self.run_script("log_cost.py", "add", "--run", "r1", "--phase", "scan", "--model", "sonnet", "--tokens", "1000000")
+        self.assertIn("scoreboard written", self.run_script("run_state.py", "save"))
+        first = (self.repo / ".serpette/scoreboard.md").read_bytes()
+        self.assertIn(self.BOARD.encode(), first)
+        self.run_script("run_state.py", "save")
+        self.assertEqual((self.repo / ".serpette/scoreboard.md").read_bytes(), first, "written twice from the same state, byte for byte")
+        self.run_script("log_cost.py", "add", "--run", "r2", "--phase", "plan", "--model", "some-other-model", "--tokens", "5")
+        self.run_script("run_state.py", "save")
+        self.assertIn("| Cost | price unknown for 1 of 2 calls; $2.00 for the rest |", (self.repo / ".serpette/scoreboard.md").read_text())
+
     def issue(self, number):
         text = next((self.repo / ".serpette/issues").glob(f"{number:03d}-*.md")).read_text()
         return {"state": re.search(r"(?m)^state: (\w+)", text).group(1), "text": text,
@@ -365,6 +419,17 @@ class GitHubTracker(Rules, Base):
 
     def count_issues(self):
         return len(json.loads(self.data.read_text())["issues"])
+
+    def publish_questions(self):
+        body = (self.repo / ".serpette/questions.md").read_text()
+        self.edit(lambda d: d["issues"].append({"number": 9, "title": "serpette: questions for a person", "state": "OPEN",
+                                                "body": body, "labels": [{"name": "serpette:questions"}], "comments": []}))
+
+    def test_a_tracker_that_cannot_be_read_gives_not_recorded(self):
+        self.env["STUB_GH_FAIL"] = "gh: not logged in"
+        board = self.run_script("scoreboard.py")
+        self.assertEqual(board.count("not recorded"), 7, board)
+        self.assertNotRegex(board, r"\| 0")
 
     def issue(self, number):
         row = next(i for i in json.loads(self.data.read_text())["issues"] if i["number"] == number)
@@ -628,8 +693,9 @@ class SavedState(Base):
         self.run_script("run_state.py", "save")
         page = self.saved("show", "serpette-state:README.md")
         for said in (f"`{head[:7]}`", "2026-07-08 (incremental)", "Last full run: 2026-07-01",
-                     "12 (counted 2026-07-09)", "state.json"):
+                     "12 (counted 2026-07-09)", "state.json", "## So far", "| Pull requests merged / opened |", "| Since |"):
             self.assertIn(said, page)
+        self.assertIn("unchanged", self.run_script("run_state.py", "save"), "the same state and scoreboard push nothing")
 
     def test_state_that_cannot_be_read_is_not_saved(self):
         self.write(".serpette/state.json", "{half")
@@ -646,6 +712,7 @@ class SavedState(Base):
         self.write(".serpette/state.json", "{}\n")
         self.assertIn("platform local", self.run_script("run_state.py", "save"))
         self.assertIn("platform local", self.run_script("run_state.py", "restore"))
+        self.assertTrue((self.repo / ".serpette/scoreboard.md").exists(), "the scoreboard is a file here")
         self.assertEqual(self.saved("branch", "--list", "serpette-state"), "")
 
 

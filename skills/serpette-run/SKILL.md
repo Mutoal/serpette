@@ -91,7 +91,7 @@ Before the summary, run `python scripts/log_cost.py check --run <date> --plan .s
 
 ## 7. Record the run
 
-`python scripts/change_budget.py --record backlog|incremental|full`, then `python scripts/run_state.py save`. If the save fails, say so in the summary with its message: the run stands, but the next one will not know about it. Every investigated item must have a verdict recorded with `backlog.py resolve` by now, so the next run does not take it again.
+`python scripts/change_budget.py --record backlog|incremental|full`, then `python scripts/run_state.py save`. The save also writes the scoreboard: what serpette has done for this repository so far (pull requests merged, rules given one definition, questions answered, findings confirmed and rejected, net lines, cost), counted by `scripts/scoreboard.py` from the tracker, git and the cost log. It is on the `serpette-state` branch's page, or in `.serpette/scoreboard.md` on the local platform. Say where it is at the end of the summary and do not retype or recompute its numbers. If the save fails, say so in the summary with its message: the run stands, but the next one will not know about it. Every investigated item must have a verdict recorded with `backlog.py resolve` by now, so the next run does not take it again.
 
 ## Output
 

@@ -6,6 +6,7 @@
 
 - **Cost in dollars.** `log_cost.py` prices each call from `references/prices.json`, a dated snapshot of list prices per model tier. A model the table does not list is reported as "price unknown", never as $0, and `--usd` still wins when the harness reports a cost.
 - **A check that every phase was logged.** `log_cost.py check` compares the cost log with the run plan and names each phase with no record. A phase that had nothing to do is logged with `--skipped` and a reason.
+- **A scoreboard.** `run_state.py save` writes what serpette has done for the repository so far to the page on the `serpette-state` branch, or to `.serpette/scoreboard.md` on the local platform: pull requests merged and opened, rules given one definition, questions answered, findings confirmed and rejected, net lines with their sign, and cost. `scoreboard.py` counts each from the tracker, git or the cost log; a line it cannot count says "not recorded".
 - **Two verify checks by script.** `branch_check.py` fails a branch that adds a block of code that already exists elsewhere or adds one twice, that has fewer tests than its base, or that puts a test below a `unittest.main()` call. The implementer runs it before opening a pull request and the verifier runs it independently.
 
 ### Changed

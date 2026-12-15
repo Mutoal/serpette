@@ -81,6 +81,7 @@ def main():
 
     if args.record:
         state.update(last_run_date=today.isoformat(), last_run_type=args.record)
+        state.setdefault("first_run_date", today.isoformat())  # the scoreboard's "Since"
         if args.record != "backlog":  # a backlog run scanned nothing, so the changes still carry over
             state["last_run_commit"] = head
             state.pop("carried_over", None)
