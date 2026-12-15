@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check which runner scripts/scan.py uses for vulture. No model and no outside tool is involved.
+"""Check how scripts/scan.py runs vulture and reads knip. No model and no outside tool is involved.
 
   test_scan_tools.py
 """
@@ -38,7 +38,28 @@ def vulture_with(answers):
         scan.run, scan.read = real_run, real_read
 
 
+def knip_with(stdout):
+    """Run scan.knip with knip printing the given text; return its signals."""
+    real_run = scan.run
+    scan.run = lambda command, cwd=".", timeout=None: subprocess.CompletedProcess(command, 0, stdout, "")
+    try:
+        return scan.knip([Path("frontend/package.json")])
+    finally:
+        scan.run = real_run
+
+
 def main():
+    report = '{"issues":[{"file":"src/old.ts","files":true,"dependencies":[{"name":"moment"}]}]}'
+    kinds = lambda signals: sorted(s["kind"] for s in signals)  # noqa: E731
+    expect("knip's report is read", kinds(knip_with(report)) == ["dead-code", "unused-dependency"], str(knip_with(report)))
+    noisy = "[analytics] vite mode=development\n[analytics] vite mode=production\n" + report + "\n"
+    expect("knip's report is read after lines a config file printed",
+           kinds(knip_with(noisy)) == ["dead-code", "unused-dependency"], str(knip_with(noisy)))
+    expect("a clean report after such lines gives no signal",
+           knip_with('[analytics] vite\n{"issues":[],"suppressed":[]}\n') == [])
+    expect("output with no report says knip could not run",
+           kinds(knip_with("[analytics] vite mode=development\n")) == ["tooling"])
+
     signals, tried = vulture_with({"pipx": 3, "uvx": 3})
     expect("pipx is tried first and uvx is left alone when pipx works", tried == ["pipx"], str(tried))
     expect("pipx output becomes a dead-code signal", [s["kind"] for s in signals] == ["dead-code"], str(signals))

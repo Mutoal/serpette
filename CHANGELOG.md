@@ -6,6 +6,10 @@
 
 - The scan runs vulture through `uvx` when `pipx` is missing or fails, so a machine that has uv and no pipx still gets its unused Python code checked.
 
+### Fixed
+
+- The scan reads knip's report when a config file knip loads prints lines of its own first (a `console.info` in `vite.config.ts`, for example). It used to record that knip could not run.
+
 ## 0.2.0
 
 ### Upgrading from 0.1.0

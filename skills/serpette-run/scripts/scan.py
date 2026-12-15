@@ -82,13 +82,24 @@ def own_scripts(focus):
     return out
 
 
+def tool_json(text):
+    """What a tool printed as JSON, when a config file it loaded printed lines of its own first."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        report = [line for line in text.splitlines() if line.startswith("{")]
+        if not report:
+            raise
+        return json.loads(report[-1])
+
+
 def knip(files):
     out = []
     for manifest in [f for f in files if f.name == "package.json"]:
         result = run(["npx", "--yes", "knip", "--reporter", "json", "--no-progress"], cwd=manifest.parent)
         try:
-            issues = json.loads(result.stdout)["issues"]
-        except (AttributeError, ValueError, KeyError):
+            issues = tool_json(result.stdout)["issues"]
+        except (AttributeError, ValueError, KeyError, TypeError):
             out.append(signal("tooling", [manifest], "knip could not run; unused files and exports not checked", "knip"))
             continue
         for issue in issues:
