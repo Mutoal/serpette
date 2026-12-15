@@ -715,6 +715,36 @@ class GitHubTracker(Rules, Base):
         self.assertEqual(self.writes(), [])
 
 
+class GitHubRestTracker(GitHubTracker):
+    """The same checks where the gh commands are refused and only `gh api` answers, as in a Claude Code
+    cloud session: the scripts fall back to REST and the rules do not change."""
+
+    def build(self, issues, pulls):
+        super().build(issues, pulls)
+        self.env["STUB_GH_NO_GRAPHQL"] = "1"
+
+    def writes(self):
+        """The REST writes, named as the gh commands they stand for."""
+        found = []
+        for call in (json.loads(line) for line in self.log.read_text().splitlines()):
+            if call[0] != "api" or call[3] == "GET":
+                continue
+            parts, sent = call[1].removeprefix("repos/{owner}/{repo}/").split("/"), call[-1]
+            if parts == ["labels"]:
+                found.append(["label", "create", sent["name"]])
+            elif parts == ["issues"]:
+                found.append(["issue", "create", "--title", sent["title"], *[x for name in sent["labels"] for x in ("--label", name)]])
+            elif parts[2:] != ["comments"]:
+                found.append(["issue", "close" if sent.get("state") == "closed" else "edit", parts[1]])
+        return found
+
+    def test_the_gh_commands_are_tried_first_and_rest_serves_the_rest(self):
+        self.run_script("backlog.py")
+        calls = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertEqual(calls[0][:2], ["label", "list"])
+        self.assertEqual({c[0] for c in calls[1:]}, {"api"}, "one refusal is enough: no command is tried twice")
+
+
 class SavedState(Base):
     """A run in the cloud starts from a fresh checkout each day; the run state has to come from somewhere."""
     platform = "github"
