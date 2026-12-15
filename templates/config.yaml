@@ -25,14 +25,19 @@ owner: []
 touched_days: 30
 max_neighbours: 20
 
+# Two definitions that share a name and less than this percent of their body are a lead for the reading
+# pass, not a candidate to investigate.
+same_name_min_similarity: 30
+
 # Lines changed since the last run below which the run is skipped and carried over.
 change_threshold_lines: 200
 
 # Force a full run after this many days.
 full_run_every_days: 30
 
-# Maximum hypotheses that go on to investigation in one run. `all` investigates every candidate, and costs accordingly;
-# max_open_pulls below still stops new work.
+# Maximum candidates that go on to investigation in one run. `all` investigates every candidate, and costs accordingly;
+# max_open_pulls below still stops new work. Take this line out and a run that only reports (action: report)
+# investigates all of them, while a run that may change code keeps to 3.
 max_deep_dives: 3
 
 # Quiet days (changes under the threshold): how many earlier findings to work on from the ledger.

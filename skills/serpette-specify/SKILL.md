@@ -1,6 +1,6 @@
 ---
 name: serpette-specify
-description: Writes the spec and locked acceptance criteria for a planned bloat removal and breaks it into numbered steps inside the finding's issue. Use in a serpette run after planning, or when someone wants a refactor turned into a spec with well-scoped steps.
+description: Writes the spec, locked acceptance criteria and numbered steps for one planned serpette change, inside the finding's issue. The specify phase of a serpette run.
 ---
 
 # serpette-specify
@@ -29,4 +29,4 @@ When you are given a fast-lane issue body file instead of a planned issue, `../s
 
 ## Locking
 
-Write the characterisation tests now, as a separate sub-agent from the one that will implement. They describe the code as it is today, so do not change production code to make them pass. Commit them and record their hash in the issue. The verifier will check the hash is unchanged.
+Write the characterisation tests now, as a separate sub-agent from the one that will implement. They describe the code as it is today, so do not change production code to make them pass. Commit them on the finding's own branch, `serpette/<N>-<slug>`, cut from the base branch, and return to the base branch; the implementer continues on that branch. Never commit on the base branch: a run adds nothing there, and a branch with no commit of its own reads as already merged. Record their hash in the issue. The verifier will check the hash is unchanged.

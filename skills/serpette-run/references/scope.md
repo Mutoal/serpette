@@ -1,6 +1,6 @@
 # Scope: where a run reads, what it may do, where it may change code
 
-For a refactoring group working across a repository, or the owner of a small one, these have one answer: everything. For a team cleaning its own area, or one person trying serpette on their own work, they come apart, and each is decided by a script from `.serpette/config.yaml`, never by an agent's judgement. `python scripts/scope.py` prints the scope of this run; `scripts/settings.py` changes the settings.
+For one person or a small team that owns the whole repository, these have one answer: everything. For a team cleaning its own area, or one person trying serpette on their own work, they come apart, and each is decided by a script from `.serpette/config.yaml`, never by an agent's judgement. `python scripts/scope.py` prints the scope of this run; `scripts/settings.py` changes the settings.
 
 ## Vision: where the paid reading looks
 
@@ -33,15 +33,15 @@ A rule, not a setting. With `touched`: the files the person committed to, never 
 
 ## Profiles
 
-A profile supplies `vision` and `action`; a line in the config for either wins over the profile. There is no default: a run starts only when `.serpette/config.yaml` names `profile` and `platform` itself, which the setup in the `serpette-settings` skill writes. A run on a repository nobody set up stops before anything is paid for.
+A profile supplies `vision` and `action`; a line in the config for either wins over the profile. No run assumes one: a run starts only when `.serpette/config.yaml` names `profile` and `platform` itself. Setup in the `serpette-settings` skill proposes `repo` with `action: report` and writes the file when the person agrees. A run on a repository nobody set up stops before anything is paid for.
 
 | `profile` | Vision | Action | For |
 | --- | --- | --- | --- |
-| `repo` (recommended) | `all` | `full` | A refactoring or platform group across a repository; the owner of a small repository |
-| `team` | `area` | `full` | A team that cleans its own area |
+| `repo` (what setup proposes) | `all` | `full` | One person or a small team that owns the whole repository |
+| `team` | `area` | `full` | A team that owns part of a shared repository |
 | `mine` | `touched` | `safe` | A developer trying serpette on their own work |
 
-Large clean-ups are done from a bird's-eye view: copies of one rule sit in several teams' code, and dead code sits in code nobody touches. So the whole repository is the recommended scope, and owners are informed, not obeyed. A report without changes is `action: report` on any profile. `solo`, an earlier name for `repo`, is refused with the new name.
+Large clean-ups are done from a bird's-eye view: copies of one rule sit in several teams' code, and dead code sits in code nobody touches. So the whole repository is the recommended scope, and owners are informed, not obeyed. A report without changes is `action: report` on any profile, and setup writes that line for `repo` and `team`, so a first run changes nothing; `action: full` turns changes on. `solo`, an earlier name for `repo`, is refused with the new name.
 
 Under `mine` the fast lane removes little: it only takes code unchanged for `dead_code_min_age_days`, and touched means changed lately. Most of what `mine` gives is the report.
 

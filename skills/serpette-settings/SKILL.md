@@ -1,6 +1,6 @@
 ---
 name: serpette-settings
-description: Sets serpette up on a repository before its first run, and shows and changes how it runs - who it is for (profile), where findings go, how many findings it investigates per run, which model each phase uses, the change threshold, the fast lane, where findings are tracked. Use when someone asks to see, change or reset a serpette setting, wants serpette to do more or less in a run, or wants a different model for it, or a serpette run stopped because the repository is not set up, even if they do not name the setting.
+description: "Sets serpette up on a repository before its first run, and shows or changes its settings: profile, where findings go, how many findings a run investigates, the model for each phase, the change threshold, the fast lane. Use when someone asks to see, change or reset a serpette setting, or a run stopped because the repository is not set up."
 ---
 
 # serpette-settings
@@ -11,17 +11,16 @@ Run from the root of the target repository.
 
 ## Set up
 
-A run refuses to start until `.serpette/config.yaml` names a `profile` and a `platform`, so that nobody gets a run they did not choose. Setup writes that file. Do it when asked to set serpette up, or when a run stopped for that reason. If the file exists but lacks one of the two lines, ask only the missing question and write it with `set` (below); `init` never replaces a file. If both lines are there, setup is done: change one setting at a time below.
+A run refuses to start until `.serpette/config.yaml` names a `profile` and a `platform`, so that nobody gets a run they did not choose. Setup writes that file. Do it when asked to set serpette up, or when a run stopped for that reason. If the file exists but lacks one of the two lines, ask only for the missing one and write it with `set` (below); `init` never replaces a file. If both lines are there, setup is done: change one setting at a time below.
 
-1. **Look first.** Read the git remote, whether there is a `CODEOWNERS` file (`.github/`, the root or `docs/`), and the top-level folders. Do not ask what you can see.
-2. **Ask, one question at a time,** in this order, with the recommended answer first and one line on what each answer means. Wait for each answer before the next: an answer can change the next question.
-   - Who runs serpette here? **The whole repository** (`repo`, recommended): a refactoring or platform group, or the owner of a small repository; everything is read and changes are proposed anywhere. **One team's area** (`team`): changes only inside it. **Just my own recent work** (`mine`): script-proven removals in files I changed.
-   - Where do findings go? **GitHub** (`github`), recommended when the remote is on GitHub; otherwise **this machine** (`local`), files under `.serpette/`.
-   - Propose changes, or only report? **Changes as pull requests a person merges** (`full`, recommended), or **a report only** (`report`). Skip for `mine`, which makes only safe removals.
-   - For `team` only: which area? Folders, or the team's name as `CODEOWNERS` writes it (offer the names you found), and on GitHub a short `scope_name` for the team.
-   - When there is a `CODEOWNERS` file and the profile is `repo`, say that owners will be listed on findings and pull requests (not notified by serpette; the repository's own review rules still apply), and will not limit what a run changes.
-3. **Write it** with `python ../serpette-run/scripts/settings.py init --profile <p> --platform <p>`, adding `--action`, `--scope`, `--owner` and `--scope-name` only for answers given. It refuses answers that cannot work together, and an existing file; pass on what it says and ask again.
-4. **Say what was written**: the answers, what the profile set (`profile_sets`), that every other setting has its default and can be changed here, and that the file should be committed so scheduled runs and colleagues use the same settings. Do not commit it yourself and do not start a run.
+serpette is set up for the person it serves best: one person or a small team that owns the whole repository and has built it with coding agents. So setup proposes and asks once; it does not interview.
+
+1. **Run `python ../serpette-run/scripts/settings.py propose`.** It reads the remote and the ownership file and prints the settings to start with (`propose`), what they mean (`says`) and the other answers there are (`other_answers`).
+2. **Show the proposal in one message and ask once.** Give the lines under `says` as they are, then the other answers in one line each, then ask: "Set serpette up this way?" Do not ask the questions one at a time, and do not add a setting the script did not print.
+3. **Write it.** On a yes, run `python ../serpette-run/scripts/settings.py init` with nothing else. When the person chose another answer, add only that flag (`--action full`, `--platform local`, `--profile mine`). `--profile team` needs the team's area: ask which folders (`--scope`) or which name in the ownership file (`--owner`), and on GitHub a short `--scope-name`; that is the only follow-up question setup has. If the script refuses, pass on what it says and ask again.
+4. **Say what was written**: the answers, what the profile set (`profile_sets`), the `then` line when there is one (it says how to turn pull requests on after a report), and that the file should be committed so scheduled runs and colleagues use the same settings. Do not commit it yourself and do not start a run.
+
+The first runs only report because a person should see what serpette finds in their code before it opens a pull request there, and a report costs less than a full run. A person who asks for pull requests from the start gets `--action full`.
 
 ## 1. See what there is
 

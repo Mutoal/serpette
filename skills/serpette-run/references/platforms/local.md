@@ -8,14 +8,15 @@ Everything lives under `.serpette/` in the target repo. Keep that folder out of 
 | --- | --- |
 | List findings | `python scripts/backlog.py` (in the `serpette-run` skill's folder): the tracker sorted into blocked, waiting for a person, waiting for a merge, part-way, rejected and queued |
 | Ledger issue | The one issue file with `labels: [serpette:ledger]`, kept for the life of the repository, with `## Queue`, `## Held` and `## Rejected` sections |
-| Open issue | Write `.serpette/issues/<NNN>-<slug>.md`, numbered from 001 |
+| Open issue | Only a confirmed finding is an issue. `python scripts/backlog.py resolve` writes `.serpette/issues/<NNN>-<slug>.md` for it; the ledger, a fast-lane group and a split are written by hand in the same form, numbered from 001 |
 | Split a finding | A new issue file with `parent: <NNN>` and a stage label of its own. Steps of a spec are never issue files |
 | Comment | Append under `## Comments` with a `### <phase>, <date>` heading |
 | Change label | Edit the `labels` line |
 | Close | Set `state: closed` and say why in a comment |
-| Open PR | Commit on a branch `serpette/<NNN>-<slug>` cut from the base branch, then write `.serpette/pulls/<NNN>.md` |
+| Open PR | Commit on a branch `serpette/<NNN>-<slug>` cut from the base branch, then write `.serpette/pulls/<NNN>.md`. The branch is the pull request: `backlog.py` writes the file from the branch when a phase did not, without a description |
 | Questions for a person | `.serpette/questions.md`, written by `scripts/questions.py` (see `../questions.md`). A person answers by editing the file |
-| Review | Write `.serpette/reviews/<NNN>.md`: pass or fail per check, then `approved` or `changes requested` |
+| Scoreboard | `.serpette/scoreboard.md`, written by `python scripts/run_state.py save` at the end of a run: what serpette has done so far, counted by script |
+| Review | `python scripts/backlog.py review --issue <NNN> --verdict pass\|fail --evidence <file>` writes `.serpette/reviews/<NNN>.md` (pass or fail per check, then `approved` or `changes requested`) and sets the label |
 
 Phases without editing tools (the verifier) make these changes with a shell command that writes the one file or rewrites the one line, never with a broader edit.
 
@@ -27,7 +28,7 @@ The review is a separate file so the verifier never has to open the implementer'
 ---
 id: 004
 title: Net revenue is computed four ways
-labels: [serpette:hypothesis]
+labels: [serpette:confirmed]
 state: open
 parent:
 ---

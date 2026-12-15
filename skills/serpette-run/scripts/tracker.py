@@ -10,7 +10,8 @@ rules are the same on every platform. Both trackers give:
   reviewed(issue_id)           a verifier has left a review
   mark_merged(pull)            remember that a person merged it
   close(issue, note)           close with a note saying why
-  open_issue(title, body)      a new hypothesis issue; returns its id
+  open_issue(title, body, labels)  a new issue with those labels; returns its id
+  review(issue, passed, text)  the verifier's verdict: the review where this tracker keeps reviews, and the labels
   replace_in_body(issue, old, new)
   own_merged_lines(since)      lines that serpette's own merged branches changed since a commit
   issue_text(number)           everything written in one issue, "" when there is none
@@ -42,6 +43,13 @@ CLOSES = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)")
 
 class TrackerError(Exception):
     pass
+
+
+def after_review(passed):
+    """(labels to add, labels to take off) once a verifier has given its verdict."""
+    if passed:
+        return ["serpette:verified"], ["serpette:in-progress", "serpette:specified", "serpette:blocked"]
+    return ["serpette:blocked"], []
 
 
 class Unsupported(TrackerError):
@@ -91,13 +99,38 @@ class Local:
     def issues(self):
         return load("issues")
 
+    def unrecorded(self, pulls, base):
+        """A pull file for each `serpette/` branch that has none. The branch is the change that waits for a
+        person, whether or not the phase that cut it remembered the file: without one a finished change reads
+        as unfinished and takes a place in every later run. A numbered branch belongs to that issue; a
+        fast-lane branch to the open fast-lane issue of its group."""
+        known = {p.get("branch", "") for p in pulls}
+        lanes = {}
+        for issue in load("issues"):
+            group = re.search(r"fast_lane\.py --check ([\w.-]+)", issue["body"])
+            if group and "serpette:fast-lane" in issue["labels"] and issue.get("state") == "open":
+                lanes["fast-" + group.group(1)] = issue.get("id", "")
+        for branch in git("for-each-ref", "--format=%(refname:short)", "refs/heads/serpette/").stdout.split():
+            if branch in known:
+                continue
+            number = re.match(r"serpette/(\d+)-", branch)
+            issue = number.group(1).zfill(3) if number else next((i for suffix, i in lanes.items() if branch.endswith(suffix)), "")
+            name = issue if issue and not (STATE / "pulls" / f"{issue}.md").exists() else re.sub(r"[^a-z0-9]+", "-", branch.lower()).strip("-")
+            (STATE / "pulls").mkdir(parents=True, exist_ok=True)
+            (STATE / "pulls" / f"{name}.md").write_text(
+                f"---\nissue: {issue}\nbranch: {branch}\nbase: {base}\nbase_commit: {git('merge-base', base, branch).stdout.strip()}\n"
+                f"status: open\n---\n\nWritten by the tracker script from the branch: no phase recorded this change.\n")
+
     def pulls(self, base):
+        self.unrecorded(load("pulls"), base)
         pulls = load("pulls")
         for pull in pulls:
             branch = pull.get("branch", "")
             pull["issue"] = pull.get("issue", "")[:3] if pull.get("issue", "")[:3].isdigit() else ""
             pull["fresh"] = False
-            if pull.get("status") != "open":
+            pull.setdefault("status", "open")  # a pull file written without the line: the branch decides
+            pull.setdefault("files", [])
+            if pull["status"] != "open":
                 continue
             if git("rev-parse", "--verify", "-q", branch).returncode != 0:
                 pull["status"] = "missing"
@@ -118,13 +151,20 @@ class Local:
         with issue["path"].open("a") as handle:
             handle.write(f"\n### sync, {dt.date.today().isoformat()}\n{note}\n")
 
-    def open_issue(self, title, body):
+    def open_issue(self, title, body, labels=("serpette:hypothesis",)):
         number = max([int(i["id"]) for i in load("issues") if i.get("id", "").isdigit()], default=0) + 1
         slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-")
+        (STATE / "issues").mkdir(parents=True, exist_ok=True)
         (STATE / "issues" / f"{number:03d}-{slug}.md").write_text(
-            f"---\nid: {number:03d}\ntitle: {title}\nlabels: [serpette:hypothesis]\nstate: open\nparent:\n---\n\n"
+            f"---\nid: {number:03d}\ntitle: {title}\nlabels: [{', '.join(labels)}]\nstate: open\nparent:\n---\n\n"
             f"{body}\n\n## Comments\n")
         return f"{number:03d}"
+
+    def review(self, issue, passed, text):
+        (STATE / "reviews").mkdir(parents=True, exist_ok=True)
+        (STATE / "reviews" / f"{issue['id']}.md").write_text(f"{text.strip()}\n\n{'approved' if passed else 'changes requested'}\n")
+        add, remove = after_review(passed)
+        set_field(issue, "labels", "[" + ", ".join([l for l in issue["labels"] if l not in add + remove] + add) + "]")
 
     def replace_in_body(self, issue, old, new):
         issue["path"].write_text(issue["path"].read_text().replace(old, new, 1))
@@ -268,10 +308,32 @@ class GitHub:
         gh("issue", "close", issue["id"], "--comment", note)
         issue["state"] = "closed"
 
-    def open_issue(self, title, body):
-        url = gh_file(body + "\n", "issue", "create", "--title", title, "--label", "serpette:hypothesis",
-                      *(["--label", self.scope_label] if self.scope_label else []))
+    def ensure_labels(self, names):
+        """gh refuses a label the repository does not have, and a repository new to serpette has none of them."""
+        have = {l["name"] for l in json.loads(gh("label", "list", "--limit", "1000", "--json", "name"))}
+        for name in names:
+            if name and name not in have:
+                gh("label", "create", name)
+
+    def open_issue(self, title, body, labels=("serpette:hypothesis",)):
+        self.ensure_labels([*labels, self.scope_label])
+        url = gh_file(body + "\n", "issue", "create", "--title", title,
+                      *[part for label in [*labels, self.scope_label] if label for part in ("--label", label)])
         return url.strip().rsplit("/", 1)[-1]
+
+    def review(self, issue, passed, text):
+        pull = next((p for p in self.pulls() if p["issue"] == issue["id"] and p["status"] == "open"), None)
+        if pull is None:
+            raise TrackerError(f"no open pull request closes #{issue['id']}, so there is nothing to review")
+        try:
+            gh_file(text, "pr", "review", str(pull["number"]), "--approve" if passed else "--request-changes")
+        except TrackerError:  # GitHub takes no verdict from the account that opened the pull request: say it as a comment
+            gh_file(f"{text.strip()}\n\nVerdict: {'approved' if passed else 'changes requested'}.\n", "pr", "review", str(pull["number"]), "--comment")
+        self._detail.pop(pull["number"], None)
+        add, remove = after_review(passed)
+        self.ensure_labels(add)
+        gh("issue", "edit", issue["id"], *[part for label in add for part in ("--add-label", label)],
+           *[part for label in remove if label in issue["labels"] for part in ("--remove-label", label)])
 
     def replace_in_body(self, issue, old, new):
         issue["body"] = issue["body"].replace(old, new, 1)

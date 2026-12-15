@@ -1,6 +1,6 @@
 ---
 name: serpette-investigate
-description: Deep-dives one bloat hypothesis to confirm or reject it before anything is changed, checking why the code exists. Use in a serpette run after triage, or whenever someone wants to know whether apparently duplicated or dead code is safe to remove.
+description: Confirms or rejects one serpette candidate before anything changes, checking why the code exists. The investigate phase of a serpette run.
 ---
 
 # serpette-investigate
@@ -31,6 +31,13 @@ Add the label too when whether the fix is safe depends on something outside the 
 
 ## Output
 
-Update the issue: `serpette:confirmed` with the evidence and the proposed single source of truth, or `serpette:rejected` with the reason. Add `serpette:needs-human` where it applies.
+You are given one item of the ledger's queue: its number and its text. It has no issue yet, and gets one only if you confirm it. A confirmed finding is one issue; a rejected one is one line in the ledger. Record the verdict with the script, from the root of the target repository, and do not open, label or close anything yourself:
 
-If you found a non-obvious reason for code to exist, put a proposed decision record in the issue under `## Proposed decision record`. Do not write files in the repository: several investigations run at once, and docs-sync commits the records on its own branch.
+- **Confirmed.** Write the evidence and the proposed single source of truth to `.serpette/investigations/item-<N>.md` with a shell command, then run `python ../serpette-run/scripts/backlog.py resolve --item <N> --verdict confirmed --evidence .serpette/investigations/item-<N>.md`. Add `--needs-human` where the section above says the label applies. It opens the issue and prints its number; report that number.
+- **Rejected.** `python ../serpette-run/scripts/backlog.py resolve --item <N> --verdict rejected --reason "<one line: why, and where that is written down>"`. No issue is opened.
+
+The script refuses a title nobody could read (a bare path or name, or the scan's wording). Pass `--title` with one that says what is duplicated or dead and where. If the script refuses because the platform has no tracker it can write (GitLab), do by hand what it would have done, as that platform's file says. If you cannot decide between confirmed and rejected, reject with the reason "not settled: <what is missing>"; a later scan raises it again if the evidence changes.
+
+If you were given an issue number and not a queue item, an earlier version opened it: update that issue as the platform file says, `serpette:confirmed` with the evidence or `serpette:rejected` with the reason, closed.
+
+If you found a non-obvious reason for code to exist, put a proposed decision record in the evidence file under `## Proposed decision record` (for a rejected finding, name it in the reason). Do not write files in the repository outside `.serpette/`: several investigations run at once, and docs-sync commits the records on its own branch.

@@ -6,19 +6,27 @@ block, inline lists) so the scripts need nothing installed.
 `max_deep_dives: all` lifts the cap on investigations. Under `models`, `all: <model>` sets every
 phase the file does not name itself. scripts/settings.py lists every setting and changes one.
 """
+import re
 import sys
 from pathlib import Path
 
 CONFIG = Path(".serpette/config.yaml")
 # A profile is a preset: it supplies these two settings unless the file names them itself.
 PROFILES = {
-    "repo": {"vision": "all", "action": "full"},        # a refactoring group, or the owner of a small repository
+    "repo": {"vision": "all", "action": "full"},        # one person or a small team that owns the whole repository
     "team": {"vision": "area", "action": "full"},       # a team that cleans its own area
     "mine": {"vision": "touched", "action": "safe"},    # a developer trying it on their own work
 }
 RENAMED = {"solo": "repo"}
 # A run starts only when the file names these itself: nobody gets a run they did not choose.
 REQUIRED = ["profile", "platform"]
+# A run that only reports investigates every candidate unless the file says otherwise: the cap is there for
+# what follows an investigation (a plan, a change, a pull request to review), and a report has none of it.
+REPORT_DEEP_DIVES = "all"
+# Said after setup and at the end of every run that only reports: the one step from a report to pull requests.
+OFFER = ("Runs report and change nothing while `action` is `report`. To get pull requests: `settings.py set action full`, "
+         "then run serpette again. That run is a full run whatever has changed since, and it starts with the findings "
+         "already confirmed.")
 SETUP_EXIT = 3
 DEFAULTS = {
     "profile": "repo",
@@ -29,6 +37,9 @@ DEFAULTS = {
     "scope_name": "",           # keeps this scope's state, ledger and questions apart from others'
     "touched_days": 30,
     "max_neighbours": 20,
+    # Two definitions that share a name and less than this much of their body (percent) are a lead for the
+    # reading pass, not a candidate: on a 66,000-line application 39 of 41 such pairs were unrelated code.
+    "same_name_min_similarity": 30,
     "change_threshold_lines": 200,
     "full_run_every_days": 30,
     "max_deep_dives": 3,
@@ -49,6 +60,14 @@ DEFAULTS = {
                "specify": "sonnet", "execute": "sonnet", "verify": "opus", "docs-sync": "haiku",
                "fast-lane-verify": "sonnet"},
 }
+
+
+# One definition of "a test file", for every script that treats tests differently.
+TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec)/|(^|/)(test_|conftest\.)|_test\.|\.test\.|\.spec\.")
+
+
+def is_test(path):
+    return bool(TEST_PATH.search(str(path)))
 
 
 def _value(text):
@@ -79,6 +98,8 @@ def load_config():
             if not isinstance(config.get(key), dict):
                 config[key] = {}
     config.update({key: value for key, value in PROFILES.get(config["profile"], {}).items() if key not in top})
+    if config["action"] == "report" and "max_deep_dives" not in top:
+        config["max_deep_dives"] = REPORT_DEEP_DIVES
     for key, default in DEFAULTS.items():  # one name written without brackets is still a list of one
         if isinstance(default, list) and not isinstance(config[key], list):
             config[key] = [str(config[key])]
@@ -103,7 +124,7 @@ def require_setup():
     missing = missing_setup()
     if missing:
         if not CONFIG.exists():
-            how = f"has no settings file. Ask the serpette-settings skill to set serpette up; it asks for {', '.join(missing)} and writes the file"
+            how = f"has no settings file. Ask the serpette-settings skill to set serpette up: it proposes the settings ({', '.join(missing)}) from what it sees here and writes the file when you agree"
         else:  # setup writes a new file only: complete this one
             how = ("names no " + " and no ".join(f"`{k}`" for k in missing) + ". Ask the serpette-settings skill to set them, or run "
                    + " and ".join(f"settings.py set {k} <value>" for k in missing))

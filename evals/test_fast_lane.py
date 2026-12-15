@@ -94,6 +94,9 @@ def main():
     commit("remove")
     report = check("frontend-code")
     expect("check passes a correct branch", report["pass"] and report["lock"] == plan["groups"][2]["lock"], str(report))
+    both = subprocess.run([sys.executable, str(ROOT / "skills/serpette-run/scripts/branch_check.py"), "serpette/001-fast-frontend-code", "--base", "main"],
+                          cwd=repo, capture_output=True, text=True)
+    expect("a correct removal branch passes the duplication and test-count checks", both.returncode == 0, both.stdout[-400:] + both.stderr)
     target.write_text(target.read_text().replace("toFixed(1)", "toFixed(2)"))
     commit("extra edit")
     expect("check fails when a line is added", not check("frontend-code")["pass"])

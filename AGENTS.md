@@ -1,10 +1,10 @@
 # serpette for agents
 
-This repository contains skills for reducing code bloat. If your agent does not load `SKILL.md` skills natively, use this file as the entry point.
+This repository contains skills that find the duplicate code and conflicting rules AI coding agents leave behind, and fix them in small, tested pull requests. If your agent does not load `SKILL.md` skills natively, use this file as the entry point.
 
 ## Entry point
 
-To run a maintenance pass on a repository, read and follow `skills/serpette-run/SKILL.md`. It decides which other skills to run and in what order.
+To run serpette on a repository, read and follow `skills/serpette-run/SKILL.md`. It decides which other skills to run and in what order.
 
 ## Skills
 
@@ -12,8 +12,8 @@ To run a maintenance pass on a repository, read and follow `skills/serpette-run/
 | --- | --- | --- |
 | serpette-run | skills/serpette-run/SKILL.md | Orchestrator: picks run type, dispatches phases, keeps state |
 | serpette-scan | skills/serpette-scan/SKILL.md | Reading pass: knowledge defined in more than one place (after `skills/serpette-run/scripts/scan.py`) |
-| serpette-triage | skills/serpette-triage/SKILL.md | Turn signals into ranked, named hypotheses |
-| serpette-investigate | skills/serpette-investigate/SKILL.md | Confirm or reject a hypothesis |
+| serpette-triage | skills/serpette-triage/SKILL.md | Turn signals into ranked, named candidates in the ledger; opens no issue |
+| serpette-investigate | skills/serpette-investigate/SKILL.md | Confirm or reject one candidate; only a confirmed finding becomes an issue |
 | serpette-plan | skills/serpette-plan/SKILL.md | Plan safe steps (Mikado graph) |
 | serpette-specify | skills/serpette-specify/SKILL.md | Write spec, locked acceptance criteria and numbered steps, as one comment on the finding's issue |
 | serpette-execute | skills/serpette-execute/SKILL.md | Implement in small reversible steps |
@@ -33,4 +33,4 @@ Run each phase in a fresh session or sub-agent, with only the inputs listed in `
 - Do not remove anything until you know why it exists.
 - Never edit the acceptance criteria or frozen tests of the task you are implementing.
 - Report numbers from the scripts, not from your own estimate.
-- If verification fails or tests are already failing, stop making changes and report it.
+- If verification fails or tests are already failing, stop making changes and report it. A failed verification labels the finding `serpette:blocked`; a person can clear or override it.

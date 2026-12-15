@@ -80,7 +80,8 @@ def main():
     today = dt.date.today()
 
     if args.record:
-        state.update(last_run_date=today.isoformat(), last_run_type=args.record)
+        state.update(last_run_date=today.isoformat(), last_run_type=args.record, last_run_action=cfg["action"])
+        state.setdefault("first_run_date", today.isoformat())  # the scoreboard's "Since"
         if args.record != "backlog":  # a backlog run scanned nothing, so the changes still carry over
             state["last_run_commit"] = head
             state.pop("carried_over", None)
@@ -88,13 +89,25 @@ def main():
             state["last_full_run_date"] = today.isoformat()
         STATE_DIR.mkdir(exist_ok=True)
         STATE.write_text(json.dumps(state, indent=2) + "\n")
+        (STATE_DIR / "taken.json").unlink(missing_ok=True)  # the run is over: the next one gets its own slots
         print(f"recorded {args.record} run at {head[:7]}")
         return
 
+    STATE_DIR.mkdir(exist_ok=True)
+    # When this run began: log_cost.py harness counts the harness's calls from here.
+    (STATE_DIR / "run_started").write_text(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z") + "\n")
+    # A run that was cut short never recorded itself: what it took must not count against this run's slots.
+    (STATE_DIR / "taken.json").unlink(missing_ok=True)
     last_commit = state.get("last_run_commit")
     last_full = state.get("last_full_run_date")
+    # The last run only reported and this one may change code: do it now, in full. Waiting for the
+    # code to move would leave a person who has just turned changes on with a run that does nothing.
+    widened = state.get("last_run_action") == "report" and cfg["action"] != "report"
+    if widened:
+        print(f"action was report at the last run and is {cfg['action']} now: a full run", file=sys.stderr)
     full_due = (
         args.full
+        or widened
         or not last_commit
         or not last_full
         or (today - dt.date.fromisoformat(last_full)).days >= cfg["full_run_every_days"]

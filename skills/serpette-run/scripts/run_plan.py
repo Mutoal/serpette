@@ -3,6 +3,7 @@
 
 The orchestrator follows this output instead of working the order, models and
 limits out for itself, so two runs with the same config are set up the same way.
+The plan is also written to .serpette/run_plan.json, which log_cost.py check reads.
 Run from the root of the target repository. With --run-type backlog the scan and
 triage phases are left out: a backlog run works on findings earlier runs already made.
 """
@@ -11,7 +12,7 @@ import json
 from pathlib import Path
 
 from scope import refuse_unusable, resolve
-from serpette_config import load_config, require_setup
+from serpette_config import OFFER, load_config, require_setup
 from tracker import SCOPE_LABEL
 
 # What a run may do decides which phases it has. `safe` makes only the removals a script has proved.
@@ -44,7 +45,7 @@ def main():
     allowed = ACTIONS.get(config["action"])
     count = lambda files: "all" if files is None else len(files)  # noqa: E731
     lane = "off" if str(config["fast_lane"]).lower() in ("off", "false", "no", "0") else "on"
-    print(json.dumps({
+    plan = json.dumps({
         "scripts": str(Path(__file__).resolve().parent),
         "platform": config["platform"],
         "profile": config["profile"], "vision": config["vision"], "action": config["action"],
@@ -55,13 +56,17 @@ def main():
         "fast_lane": lane,
         "fast_lane_max_lines": config["fast_lane_max_lines"],
         "lenses": config["lenses"],
+        **({"next": OFFER} if config["action"] == "report" else {}),
         "phases": [{"phase": phase, "agent": agent, "model": config["models"].get(phase.replace(" ", "-"), config["models"].get(phase.split()[-1], "sonnet")),
                     "when": when}
                    for phase, agent, when in PHASES
                    if (lane == "on" or not phase.startswith("fast-lane")) and (allowed is None or phase in allowed)
                    # a backlog run has no fresh scan, so nothing that depends on one
                    and not (backlog and (phase in ("scan", "triage") or phase.startswith("fast-lane")))],
-    }, indent=2))
+    }, indent=2)
+    Path(".serpette").mkdir(exist_ok=True)
+    Path(".serpette/run_plan.json").write_text(plan + "\n")  # log_cost.py check compares the cost log with it
+    print(plan)
 
 
 if __name__ == "__main__":

@@ -125,19 +125,211 @@ class Rules:
         self.assertEqual([q["title"] for q in out["queue_waiting_on_branch"]], ["Copy in b.py"])
         self.assertEqual((out["available"], out["problems"], out.get("stopped")), (3, [], None))
 
-    def test_take_fills_slots_part_way_first_then_promotes_from_the_queue(self):
+    def test_take_fills_slots_part_way_first_then_from_the_queue_and_opens_no_issue(self):
+        issues, ledger = self.count_issues(), self.issue(1)["text"]
         out = self.run_script("backlog.py", "take", "--run-type", "full")
         self.assertEqual([(int(w["issue"]), w["start_at"]) for w in out["work"][:2]], [(4, "verify"), (3, "plan")])
         new = out["work"][2]
-        self.assertEqual((new["title"], new["start_at"]), ("Dead helper in a.py", "investigate"))
-        promoted = self.issue(int(new["issue"]))
-        self.assertEqual(promoted["labels"], ["serpette:hypothesis"])
-        self.assertIn("`app/a.py` has a helper nothing calls.", promoted["text"])
-        self.assertRegex(promoted["text"], r"Promoted from ledger issue 0*1, queue item 1, on \d{4}-\d\d-\d\d\.")
-        self.assertRegex(self.issue(1)["text"], rf"1\. Promoted to issue {new['issue']} on \S+: Dead helper in a\.py")
+        self.assertEqual((new["item"], new["title"], new["start_at"]), ("1", "Dead helper in a.py", "investigate"))
+        self.assertIn("`app/a.py` has a helper nothing calls.", new["text"])
+        self.assertEqual((out["investigations"], self.count_issues(), self.issue(1)["text"]), (1, issues, ledger),
+                         "taking a queue item opens no issue and leaves the ledger as it was")
         again = self.run_script("backlog.py", "take", "--run-type", "full")
         self.assertEqual([w["start_at"] for w in again["work"]], ["verify", "plan", "investigate"])
-        self.assertEqual(again["work"][2]["issue"], new["issue"], "the promoted item is part-way now, not promoted twice")
+        self.assertEqual(again["work"][2]["item"], "1", "an item nobody resolved is still the top of the queue")
+
+    def big_queue(self, size=73):
+        items = "".join(f"{n}. **Finding number {n} in the queue**. Signals: S-{n:08x}. `app/c.py` repeats something.\n\n"
+                        for n in range(1, size + 1))
+        self.rewrite(1, LEDGER, f"Ledger.\n\n## Queue\n\n{items}## Held\n\nNothing.\n")
+
+    def test_a_queue_of_73_takes_no_more_than_the_slots(self):
+        self.big_queue()
+        issues = self.count_issues()
+        out = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual((out["slots"], len(out["work"]), out["investigations"]), (3, 3, 1), "two part-way, one from the queue")
+        self.assertEqual(self.count_issues(), issues)
+        refused = self.run_script("backlog.py", "resolve", "--item", "2", "--verdict", "rejected", "--reason", "x", code=1)
+        self.assertIn("not on this run's work list", refused)
+        self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "rejected", "--reason", "a deliberate copy")
+        again = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual(again["investigations"], 0, "a second take in the same run does not hand out the slot again")
+        self.run_script("change_budget.py", "--record", "full")
+        later = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual([w.get("item") for w in later["work"]][2], "2", "the next run gets its own slots")
+
+    def test_a_fast_lane_group_left_part_way_is_on_the_list_and_uses_no_slot(self):
+        self.big_queue()
+        self.label(4, "serpette:fast-lane")
+        out = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual([(int(w["issue"]), w["start_at"], w.get("fast_lane", False)) for w in out["work"][:2]],
+                         [(4, "verify", True), (3, "plan", False)])
+        self.assertEqual((out["slots"], out["investigations"]), (3, 2), "the three slots go to the finding and two queue items")
+
+    def test_a_second_take_keeps_what_the_first_handed_out_and_the_finding_it_confirmed(self):
+        self.big_queue()
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nmax_deep_dives: 5\n")
+        first = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual([w.get("item") for w in first["work"]], [None, None, "1", "2", "3"])
+        self.write(".serpette/evidence.md", "Checked.\n")
+        found = self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "confirmed", "--evidence", ".serpette/evidence.md")
+        again = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual([w["item"] for w in again["work"] if "item" in w], ["2", "3"], "nothing is dropped and nothing is added")
+        self.assertIn((int(found["issue"]), "plan"), [(int(w["issue"]), w["start_at"]) for w in again["work"] if "issue" in w],
+                      "the finding this run confirmed goes on to its plan without a second slot")
+        self.assertEqual(self.run_script("backlog.py", "resolve", "--item", "3", "--verdict", "rejected", "--reason", "x")["verdict"], "rejected")
+
+    def test_a_run_cut_short_leaves_the_next_run_its_slots(self):
+        self.big_queue()
+        self.run_script("backlog.py", "take", "--run-type", "full")
+        self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "rejected", "--reason", "a deliberate copy")
+        self.run_script("change_budget.py")  # the next run starts; nobody recorded the one before
+        later = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual((later["investigations"], [w.get("item") for w in later["work"]][2]), (1, "2"))
+
+    def test_verdicts_given_at_the_same_moment_are_all_kept(self):
+        self.big_queue(12)
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nmax_deep_dives: all\n")
+        self.run_script("backlog.py", "take", "--run-type", "full")
+        self.write(".serpette/evidence.md", "Checked.\n")
+        issues = self.count_issues()
+        calls = [["--item", str(n), "--verdict", "confirmed", "--evidence", ".serpette/evidence.md"] for n in (1, 2, 3, 4)] \
+            + [["--item", str(n), "--verdict", "rejected", "--reason", "meant to differ"] for n in (5, 6, 7, 8)]
+        running = [subprocess.Popen([sys.executable, str(SCRIPTS / "backlog.py"), "resolve", *call], cwd=self.repo, env=self.env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for call in calls]
+        results = [(p.communicate(), p.returncode) for p in running]
+        self.assertEqual([code for _, code in results], [0] * 8, results)
+        ledger = self.issue(1)["text"]
+        promoted = re.findall(r"(?m)^\d+\. Promoted to issue (\d+)", ledger)
+        self.assertEqual((len(set(promoted)), ledger.count("meant to differ. Rejected on"), self.count_issues()), (4, 4, issues + 4), ledger)
+        left = self.run_script("backlog.py")
+        self.assertEqual([q["item"] for q in left["queue"]], ["9", "10", "11", "12"])
+
+    def test_the_verifiers_verdict_is_recorded_by_script(self):
+        self.write(".serpette/review.md", "| 1 | Tests | pass |\n")
+        out = self.run_script("backlog.py", "review", "--issue", "4", "--verdict", "pass", "--evidence", ".serpette/review.md")
+        self.assertEqual((int(out["issue"]), out["label"]), (4, "serpette:verified"))
+        labels = self.issue(4)["labels"]
+        self.assertTrue("serpette:verified" in labels and "serpette:specified" not in labels, labels)
+        after = self.run_script("backlog.py")
+        self.assertEqual((self.numbers(after["in_flight"]), self.numbers(after["waiting_for_merge"])), ([3], [4]),
+                         "verified and waiting for a person: no later run takes it up again")
+        self.run_script("backlog.py", "review", "--issue", "4", "--verdict", "fail", "--evidence", ".serpette/review.md")
+        self.assertIn("blocked", self.run_script("backlog.py")["stopped"], "a failed check stops the line")
+        refused = self.run_script("backlog.py", "review", "--issue", "99", "--verdict", "pass", "--evidence", ".serpette/review.md", code=1)
+        self.assertIn("no open issue 99", refused)
+
+    def test_a_person_who_asks_for_everything_is_told_how_much_that_is(self):
+        self.big_queue()
+        issues = self.count_issues()
+        out = self.run_script("backlog.py", "take", "--run-type", "backlog", "--all")
+        self.assertEqual((out["slots"], out["investigations"]), ("all", 73))
+        self.assertIn("73 investigations will start", out["note"])
+        self.assertEqual(self.count_issues(), issues, "and still no issue is opened for an item nobody has confirmed")
+
+    def test_a_rejected_finding_opens_no_issue_and_stays_in_the_ledger_with_its_reason(self):
+        self.rewrite(1, "nothing calls.", "nothing calls. Signals: S-aaaa1111")
+        issues = self.count_issues()
+        self.run_script("backlog.py", "take", "--run-type", "full")
+        out = self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "rejected",
+                              "--reason", "loaded by name from config; see docs/decisions/0003")
+        self.assertEqual((out["verdict"], self.count_issues()), ("rejected", issues))
+        ledger = self.issue(1)["text"]
+        self.assertRegex(ledger, r"## Rejected\n\n- \*\*Dead helper in a\.py\*\* \(S-aaaa1111\): loaded by name from config; "
+                                 r"see docs/decisions/0003\. Rejected on \d{4}-\d\d-\d\d\.")
+        self.assertNotIn("1. **Dead helper", ledger)
+        self.run_script("change_budget.py", "--record", "full")
+        later = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertNotIn("Dead helper in a.py", [w["title"] for w in later["work"]], "a rejected finding is not taken again")
+        self.assertIn("Dead helper in a.py", [r["title"] for r in later["rejected"]])
+
+    def test_a_confirmed_finding_becomes_one_issue(self):
+        self.run_script("backlog.py", "take", "--run-type", "full")
+        self.write(".serpette/evidence.md", "Nothing imports `helper_a`; added in the first commit and never called.\n")
+        out = self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "confirmed", "--evidence", ".serpette/evidence.md",
+                              "--needs-human")
+        issue = self.issue(int(out["issue"]))
+        self.assertEqual(sorted(issue["labels"]), ["serpette:confirmed", "serpette:needs-human"])
+        self.assertIn("`app/a.py` has a helper nothing calls.", issue["text"])
+        self.assertIn("Nothing imports `helper_a`", issue["text"])
+        self.assertRegex(issue["text"], r"Confirmed from ledger issue 0*1, queue item 1, on \d{4}-\d\d-\d\d\.")
+        self.assertRegex(self.issue(1)["text"], rf"1\. Promoted to issue {out['issue']} on \S+: Dead helper in a\.py")
+        after = self.run_script("backlog.py")
+        found = (int(out["issue"]), "Dead helper in a.py")
+        self.assertIn(found, [(int(w["issue"]), w["title"]) for w in after["confirmed_not_planned"]],
+                      "nobody has been asked anything yet, so it waits for a plan, not for a person")
+        self.assertIn((found[0], "plan"), [(int(w["issue"]), w["start_at"]) for w in after["in_flight"]])
+        self.assertNotIn(found[0], self.numbers(after["waiting_for_person"]))
+        self.assertNotIn("Dead helper in a.py", [q["title"] for q in after["queue"]])
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\naction: report\n")
+        report = self.run_script("backlog.py")
+        self.assertNotIn(found[0], self.numbers(report["in_flight"]), "a run that only reports plans nothing")
+        self.assertIn(found[0], self.numbers(report["confirmed_not_planned"]))
+
+    def test_a_title_nobody_can_read_is_refused_and_the_item_stays_in_the_ledger(self):
+        self.write(".serpette/evidence.md", "Checked.\n")
+        for bad in ("app/a.py", "same-name match, similarity 0.0, 5 lines: helper_a, helper_c", "application/octet-stream", "identify()"):
+            self.rewrite(1, "**Dead helper in a.py**", f"**{bad}**")
+            self.run_script("backlog.py", "take", "--run-type", "full")
+            issues, ledger = self.count_issues(), self.issue(1)["text"]
+            refused = self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "confirmed",
+                                      "--evidence", ".serpette/evidence.md", code=1)
+            self.assertIn("cannot be used", refused, bad)
+            self.assertEqual((self.count_issues(), self.issue(1)["text"]), (issues, ledger), bad)
+            self.rewrite(1, f"**{bad}**", "**Dead helper in a.py**")
+        self.rewrite(1, "**Dead helper in a.py**", "**app/a.py**")
+        self.run_script("backlog.py", "take", "--run-type", "full")
+        out = self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "confirmed", "--evidence", ".serpette/evidence.md",
+                              "--title", "Nothing calls the helper in app/a.py")
+        self.assertEqual(out["title"], "Nothing calls the helper in app/a.py")
+
+    def test_issues_an_earlier_version_closed_as_rejected_are_still_read(self):
+        self.label(3, "serpette:rejected")
+        out = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertIn(3, [int(r["issue"]) for r in out["rejected"] if "issue" in r])
+        self.assertNotIn(3, [int(w["issue"]) for w in out["work"] if "issue" in w])
+        self.build(ISSUES + [(6, "Opened by an earlier version", ["serpette:hypothesis"], None, "Body\n")], [])
+        self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nmax_deep_dives: all\n")
+        out = self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertIn((6, "investigate"), [(int(w["issue"]), w["start_at"]) for w in out["work"] if "issue" in w])
+
+    BOARD = ("| | |\n| --- | --- |\n"
+             "| Pull requests merged / opened | 1 / 2 |\n"
+             "| Rules given one definition | 1 |\n"
+             "| Questions answered / asked | 1 / 2 |\n"
+             "| Findings confirmed / rejected | 3 / 1 |\n"
+             "| Net lines added (+) or removed (-) | production -4, tests 0, docs 0 |\n"
+             "| Cost | $2.00 in total, $2.00 per merged pull request |\n"
+             "| Since | 2026-07-01 |\n")
+
+    def known_situation(self):
+        """One pull merged for a rule that had two definitions, one waiting, one finding rejected, two questions, one answered."""
+        self.rewrite(2, "Signals: S-aaaa1111", "Kind: knowledge-drift\n\nSignals: S-aaaa1111")
+        self.run_script("backlog.py", "take", "--run-type", "full")
+        self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "rejected", "--reason", "kept on purpose")
+        self.label(3, "serpette:needs-human")
+        for about, question in (("app/a.py#a", "Is a() meant to return 1?"), ("app/c.py#c", "Is c() still used by the partner feed?")):
+            self.run_script("questions.py", "add", "--kind", "intended", "--about", about, "--finding", "3",
+                            "--why", "The plan waits on this.", "--question", question)
+        asked = self.repo / ".serpette/questions.md"
+        asked.write_text(asked.read_text().replace("- [ ] A:", "- [x] A:", 1))
+        self.publish_questions()
+        self.write(".serpette/state.json", json.dumps({"first_run_date": "2026-07-01", "cost": {
+            "usd": 2.0, "tokens": 1000000, "calls": 1, "unpriced_calls": 0, "through": "2026-07-01T00:00:00+00:00"}}))
+
+    def test_the_scoreboard_counts_a_known_situation(self):
+        self.known_situation()
+        self.assertEqual(self.run_script("scoreboard.py") + "\n", self.BOARD)
+        self.assertEqual(self.run_script("scoreboard.py") + "\n", self.BOARD, "the same state gives the same text")
+
+    def test_the_scoreboard_never_prints_zero_for_what_nobody_counted(self):
+        self.known_situation()
+        self.rewrite(2, "Kind: knowledge-drift\n\n", "")
+        (self.repo / ".serpette/state.json").unlink()
+        board = self.run_script("scoreboard.py")
+        for line in ("| Rules given one definition | not recorded |", "| Cost | not recorded |", "| Since | not recorded |"):
+            self.assertIn(line, board)
+        self.assertIn("| Pull requests merged / opened | 1 / 2 |", board, "what can be counted still is")
 
     def test_quiet_day_takes_only_what_the_setting_allows(self):
         self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nquiet_day_backlog: 1\n")
@@ -149,14 +341,15 @@ class Rules:
         self.assertEqual(len(self.run_script("backlog.py", "take", "--run-type", "full")["work"]), 1)
         self.write(".serpette/config.yaml", f"profile: repo\nplatform: {self.platform}\nmax_deep_dives: all\n")
         out = self.run_script("backlog.py", "take", "--run-type", "full")
-        self.assertEqual((out["slots"], len(out["work"]), out["queue"]), ("all", 3, []),
+        self.assertEqual((out["slots"], len(out["work"]), out["queue"], out["investigations"]), ("all", 3, [], 1),
                          "everything part-way and everything in the queue that no open branch holds")
+        self.assertIn("1 investigations will start", out["note"])
 
     def test_finding_outside_the_reach_is_listed_and_never_worked(self):
         self.label(3, "serpette:outside-reach")
         out = self.run_script("backlog.py", "take", "--run-type", "full")
         self.assertEqual(self.numbers(out["outside_reach"]), [3])
-        self.assertNotIn(3, [int(w["issue"]) for w in out["work"]])
+        self.assertNotIn(3, [int(w["issue"]) for w in out["work"] if "issue" in w])
 
     def test_blocked_issue_stops_new_work(self):
         self.label(3, "serpette:blocked")
@@ -220,6 +413,42 @@ class LocalTracker(Rules, Base):
             self.write(f".serpette/pulls/{issue:03d}.md",
                        f"---\nissue: {issue:03d}\nbranch: {branch}\nbase: main\nbase_commit: {self.start}\nstatus: open\n---\n\nx\n")
 
+    def count_issues(self):
+        return len(list((self.repo / ".serpette/issues").glob("*.md")))
+
+    def publish_questions(self):
+        pass  # on the local platform the file is the list
+
+    def test_saving_writes_the_scoreboard_to_a_file_and_counts_each_cost_once(self):
+        self.known_situation()
+        (self.repo / ".serpette/state.json").write_text(json.dumps({"first_run_date": "2026-07-01"}))
+        self.run_script("log_cost.py", "add", "--run", "r1", "--phase", "scan", "--model", "sonnet", "--tokens", "1000000")
+        self.assertIn("scoreboard written", self.run_script("run_state.py", "save"))
+        first = (self.repo / ".serpette/scoreboard.md").read_bytes()
+        self.assertIn(self.BOARD.replace("$2.00 in total,", "$2.00 in total (an estimate for 1 of 1 runs, and a low one),").encode(), first)
+        self.run_script("run_state.py", "save")
+        self.assertEqual((self.repo / ".serpette/scoreboard.md").read_bytes(), first, "written twice from the same state, byte for byte")
+        self.run_script("log_cost.py", "add", "--run", "r2", "--phase", "plan", "--model", "some-other-model", "--tokens", "5")
+        self.run_script("run_state.py", "save")
+        self.assertIn("| Cost | price unknown for 1 of 2 calls; $2.00 for the rest |", (self.repo / ".serpette/scoreboard.md").read_text())
+        self.run_script("run_state.py", "save")
+        self.assertIn("for 1 of 2 calls", (self.repo / ".serpette/scoreboard.md").read_text(), "records sharing a second are counted once each")
+
+    def test_a_branch_nobody_wrote_a_pull_file_for_still_waits_for_a_person(self):
+        self.write(".serpette/issues/006-x.md", "---\nid: 006\ntitle: Fast lane: delete one item\nlabels: [serpette:fast-lane, serpette:specified]\n"
+                   "state: open\nparent:\n---\n\n1. `fast_lane.py --check backend-code` prints `\"pass\": true`.\n\n## Comments\n")
+        self.branch("serpette/fast-backend-code", "app/c.py", "open")
+        out = self.run_script("backlog.py")
+        self.assertIn({"issue": "006", "branch": "serpette/fast-backend-code", "files": ["app/c.py"]}, out["waiting_for_merge"])
+        self.assertIn(("006", "verify", True), [(r["issue"], r["start_at"], r.get("fast_lane")) for r in out["in_flight"]],
+                      "the branch is there, so the change was made: what is left is the check")
+        self.write(".serpette/review.md", "All pass.\n")
+        self.run_script("backlog.py", "review", "--issue", "6", "--verdict", "pass", "--evidence", ".serpette/review.md")
+        self.assertNotIn("006", [r["issue"] for r in self.run_script("backlog.py")["in_flight"]])
+        self.git("merge", "-q", "--no-ff", "-m", "Merge", "serpette/fast-backend-code")
+        self.assertEqual([m["issue"] for m in self.run_script("backlog.py")["merged_now"]], ["006"])
+        self.assertEqual((self.issue(6)["state"], self.run_script("backlog.py")["merged_now"]), ("closed", []), "and the merge is remembered")
+
     def issue(self, number):
         text = next((self.repo / ".serpette/issues").glob(f"{number:03d}-*.md")).read_text()
         return {"state": re.search(r"(?m)^state: (\w+)", text).group(1), "text": text,
@@ -273,6 +502,20 @@ class GitHubTracker(Rules, Base):
         data = json.loads(self.data.read_text())
         change(data)
         self.data.write_text(json.dumps(data))
+
+    def count_issues(self):
+        return len(json.loads(self.data.read_text())["issues"])
+
+    def publish_questions(self):
+        body = (self.repo / ".serpette/questions.md").read_text()
+        self.edit(lambda d: d["issues"].append({"number": 9, "title": "serpette: questions for a person", "state": "OPEN",
+                                                "body": body, "labels": [{"name": "serpette:questions"}], "comments": []}))
+
+    def test_a_tracker_that_cannot_be_read_gives_not_recorded(self):
+        self.env["STUB_GH_FAIL"] = "gh: not logged in"
+        board = self.run_script("scoreboard.py")
+        self.assertEqual(board.count("not recorded"), 7, board)
+        self.assertNotRegex(board, r"\| 0")
 
     def issue(self, number):
         row = next(i for i in json.loads(self.data.read_text())["issues"] if i["number"] == number)
@@ -350,6 +593,9 @@ class GitHubTracker(Rules, Base):
         self.assertEqual([int(r["issue"]) for r in out["in_flight"]], [3], "issue 4 belongs to another scope")
         self.assertEqual(self.numbers(out["waiting_for_merge"]), [], "and so does its pull request")
         self.assertEqual([q["title"] for q in out["queue_waiting_on_branch"]], ["Copy in b.py"], "which still holds the file it changes")
+        self.assertEqual([c for c in self.writes() if c[1] == "create"], [], "taking opens nothing")
+        self.write(".serpette/evidence.md", "Checked.\n")
+        self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "confirmed", "--evidence", ".serpette/evidence.md")
         created = [c for c in self.writes() if c[1] == "create"]
         self.assertEqual(len(created), 1)
         self.assertIn("serpette:scope/payments", created[0])
@@ -383,9 +629,8 @@ class GitHubTracker(Rules, Base):
         self.build(ISSUES, [(3, "serpette/003-three", "app/c.py", "declined")])
         out = self.run_script("backlog.py", "take", "--run-type", "full")
         self.assertEqual(self.numbers(out["declined"]), [3])
-        self.assertNotIn(3, self.numbers(out["work"]))
-        self.assertEqual([c[:2] for c in self.writes()], [["issue", "create"], ["issue", "edit"]],
-                         "only the two queue items promoted into the free slots are written")
+        self.assertNotIn(3, [int(w["issue"]) for w in out["work"] if "issue" in w])
+        self.assertEqual(self.writes(), [], "nothing is written: the declined finding is left alone, and taking opens no issue")
         self.assertEqual(self.issue(3), {"state": "open", "labels": ["serpette:confirmed"], "text": "Body\n"})
 
     def test_pull_that_names_no_issue_is_a_problem_and_still_counts_as_waiting(self):
@@ -409,13 +654,37 @@ class GitHubTracker(Rules, Base):
         self.assertIn("was merged into release, not main", out["problems"][0])
         self.assertNotIn(2, self.numbers(out["in_flight"]))
 
-    def test_promotion_is_one_create_and_one_ledger_edit(self):
+    def test_a_confirmed_finding_is_one_create_and_one_ledger_edit_and_a_rejected_one_is_one_edit(self):
+        self.rewrite(1, "## Held", "3. **Third thing in c.py**. `app/c.py` has it.\n\n## Held")
+        self.write(".serpette/config.yaml", "profile: repo\nplatform: github\nmax_deep_dives: all\n")
         self.run_script("backlog.py", "take", "--run-type", "full")
+        self.assertEqual([c for c in self.writes() if c[1] != "close"], [], "taking writes nothing to the tracker")
+        self.write(".serpette/evidence.md", "Checked.\n")
+        self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "confirmed", "--evidence", ".serpette/evidence.md")
+        self.run_script("backlog.py", "resolve", "--item", "3", "--verdict", "rejected", "--reason", "meant to differ")
         calls = [c for c in self.writes() if c[1] != "close"]
-        self.assertEqual([c[:2] for c in calls], [["issue", "create"], ["issue", "edit"]])
+        self.assertEqual([c[:2] for c in calls], [["issue", "create"], ["issue", "edit"], ["issue", "edit"]])
         self.assertEqual(calls[0][calls[0].index("--title") + 1], "Dead helper in a.py")
-        self.assertEqual(calls[0][calls[0].index("--label") + 1], "serpette:hypothesis")
-        self.assertEqual(calls[1][2], "1")
+        self.assertEqual(calls[0][calls[0].index("--label") + 1], "serpette:confirmed")
+        self.assertEqual((calls[1][2], calls[2][2]), ("1", "1"))
+
+    def test_a_label_the_repository_lacks_is_created_before_the_issue_that_needs_it(self):
+        self.run_script("backlog.py", "take", "--run-type", "full")
+        self.write(".serpette/evidence.md", "Checked.\n")
+        self.run_script("backlog.py", "resolve", "--item", "1", "--verdict", "confirmed", "--evidence", ".serpette/evidence.md", "--needs-human")
+        calls = [c[:3] for c in self.writes() if c[1] == "create"]
+        self.assertEqual(calls[0], ["label", "create", "serpette:needs-human"], "gh refuses an issue with a label nobody created")
+        self.assertEqual(calls[1][:2], ["issue", "create"])
+
+    def test_a_verdict_github_will_not_take_from_the_author_is_left_as_a_comment(self):
+        self.env["STUB_GH_OWN_PULLS"] = "1"
+        self.write(".serpette/review.md", "All pass.\n")
+        self.run_script("backlog.py", "review", "--issue", "4", "--verdict", "pass", "--evidence", ".serpette/review.md")
+        reviews = next(p for p in json.loads(self.data.read_text())["pulls"] if p["closingIssuesReferences"] == [{"number": 4}])["reviews"]
+        self.assertEqual([(r["state"], "Verdict: approved." in r["body"]) for r in reviews], [("COMMENTED", True)])
+        self.assertIn("serpette:verified", self.issue(4)["labels"])
+        refused = self.run_script("backlog.py", "review", "--issue", "3", "--verdict", "pass", "--evidence", ".serpette/review.md", code=1)
+        self.assertIn("no open pull request closes #3", refused)
 
     def test_other_peoples_pulls_are_ignored(self):
         self.edit(lambda d: [p.update(headRefName="feature/" + p["headRefName"]) for p in d["pulls"]])
@@ -528,8 +797,9 @@ class SavedState(Base):
         self.run_script("run_state.py", "save")
         page = self.saved("show", "serpette-state:README.md")
         for said in (f"`{head[:7]}`", "2026-07-08 (incremental)", "Last full run: 2026-07-01",
-                     "12 (counted 2026-07-09)", "state.json"):
+                     "12 (counted 2026-07-09)", "state.json", "## So far", "| Pull requests merged / opened |", "| Since |"):
             self.assertIn(said, page)
+        self.assertIn("unchanged", self.run_script("run_state.py", "save"), "the same state and scoreboard push nothing")
 
     def test_state_that_cannot_be_read_is_not_saved(self):
         self.write(".serpette/state.json", "{half")
@@ -546,6 +816,7 @@ class SavedState(Base):
         self.write(".serpette/state.json", "{}\n")
         self.assertIn("platform local", self.run_script("run_state.py", "save"))
         self.assertIn("platform local", self.run_script("run_state.py", "restore"))
+        self.assertTrue((self.repo / ".serpette/scoreboard.md").exists(), "the scoreboard is a file here")
         self.assertEqual(self.saved("branch", "--list", "serpette-state"), "")
 
 

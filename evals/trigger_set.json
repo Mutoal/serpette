@@ -1,0 +1,25 @@
+{
+  "note": "Requests for measuring how often the serpette-run description makes an agent start the skill. `tune` is for choosing wording; `held` is looked at only to pick between finished candidates. `should` says whether a serpette run is the right answer.",
+  "requests": [
+    {"id": "t01", "set": "tune", "should": true, "text": "clean up the duplicate code the agent left in this repo"},
+    {"id": "t02", "set": "tune", "should": true, "text": "this repo has a lot of tech debt from vibe coding, sort it out"},
+    {"id": "t03", "set": "tune", "should": true, "text": "find where the front end and the API disagree about the same rule"},
+    {"id": "t04", "set": "tune", "should": true, "text": "we've been shipping with AI agents for six months and the codebase is a mess of copies, can you fix that properly"},
+    {"id": "t05", "set": "tune", "should": true, "text": "find the dead code and the duplicated logic in this codebase and open PRs to remove it"},
+    {"id": "t06", "set": "tune", "should": true, "text": "run serpette"},
+    {"id": "t07", "set": "tune", "should": false, "text": "refactor the function parse_feed in backend/app/retailer_adapters/northmart.py to be easier to read"},
+    {"id": "t08", "set": "tune", "should": false, "text": "review my last commit"},
+    {"id": "t09", "set": "tune", "should": false, "text": "delete the file docs/architecture.md"},
+    {"id": "t10", "set": "tune", "should": false, "text": "add an endpoint that returns the weekly sales for one retailer"},
+    {"id": "t11", "set": "tune", "should": false, "text": "why does the dashboard show a different net revenue than the export? just explain, don't change anything"},
+    {"id": "t12", "set": "tune", "should": false, "text": "write tests for backend/app/units.py"},
+    {"id": "h01", "set": "held", "should": true, "text": "the same business logic is defined in three places here, make it one source of truth across the codebase"},
+    {"id": "h02", "set": "held", "should": true, "text": "do a cleanup pass on this repository: duplicates, unused code, stale docs"},
+    {"id": "h03", "set": "held", "should": true, "text": "our agents keep re-implementing helpers that already exist. find them all and consolidate"},
+    {"id": "h04", "set": "held", "should": true, "text": "reduce the technical debt in this codebase in small safe pull requests"},
+    {"id": "h05", "set": "held", "should": false, "text": "rename the variable df to weekly_sales in backend/app/reports.py"},
+    {"id": "h06", "set": "held", "should": false, "text": "fix the failing test in the backend"},
+    {"id": "h07", "set": "held", "should": false, "text": "what does this repository do?"},
+    {"id": "h08", "set": "held", "should": false, "text": "upgrade fastapi to the latest version"}
+  ]
+}

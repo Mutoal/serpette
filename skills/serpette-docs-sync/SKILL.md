@@ -1,6 +1,6 @@
 ---
 name: serpette-docs-sync
-description: Keeps documentation, decision records and naming consistent with the code after changes, and keeps the canonical-patterns file current. Use at the end of a serpette run, or whenever docs may have drifted from the code.
+description: Brings docs, decision records and the canonical-patterns file in line with the code after a change. The last phase of a serpette run.
 ---
 
 # serpette-docs-sync

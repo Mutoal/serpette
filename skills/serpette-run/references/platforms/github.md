@@ -5,12 +5,12 @@ Skills speak in abstract operations. This file maps them to the `gh` CLI. An MCP
 | Operation | Command |
 | --- | --- |
 | List findings | `python scripts/backlog.py` (in the `serpette-run` skill's folder): the tracker sorted into blocked, waiting for a person, waiting for a merge, declined, part-way, rejected and queued. It calls `gh` itself |
-| Open issue | `gh issue create --title ... --body-file ... --label serpette:hypothesis`, and `--label <scope_label>` when the run plan prints one (create the label first if the repository lacks it: `gh label create <scope_label> --force`) |
+| Open issue | Only a confirmed finding is an issue, and `python scripts/backlog.py resolve` opens it, creating its labels when the repository lacks them. For the ledger, a fast-lane group or a split: `gh issue create --title ... --body-file ... --label <its label>`, and `--label <scope_label>` when the run plan prints one (create the label first if the repository lacks it: `gh label create <scope_label> --force`) |
 | Split a finding | A new issue whose body starts with the line `Part of #N`, with a stage label of its own. Only the planner does this, for the part of a finding that need not wait for a person. Steps of a spec are never issues |
 | Comment | `gh issue comment N --body-file ...` |
-| Change label | `gh issue edit N --add-label serpette:confirmed --remove-label serpette:hypothesis` |
+| Change label | `gh issue edit N --add-label serpette:specified --remove-label serpette:confirmed` |
 | Open PR | Push a branch `serpette/<N>-<slug>`, then `gh pr create --title ... --body-file ... --label serpette` (and the scope label, as for issues), with a line `Closes #N` in the body naming the one issue it implements, and a line `Owners:` listing what `python scripts/scope.py owners <changed files>` prints, in backticks so nobody is notified by serpette (GitHub requests code-owner reviews itself where the repository asks for them) |
-| Review | `gh pr review N --approve` / `--request-changes --body-file ...` |
+| Review | `python scripts/backlog.py review --issue N --verdict pass\|fail --evidence <file>`: it reviews the pull request that closes the issue (as a comment when GitHub takes no verdict from the account that opened it) and sets `serpette:verified` or `serpette:blocked` |
 
 ## What the scripts rely on
 
@@ -18,11 +18,11 @@ Skills speak in abstract operations. This file maps them to the `gh` CLI. An MCP
 
 - Every issue carries a `serpette:` label. One finding is one issue: its spec and its steps are a comment on it.
 - A pull request comes from a branch whose name starts with `serpette/`, and its body closes its issue (`Closes #N`). One that names no issue is reported as a problem and holds its files.
-- A hypothesis issue and the ledger issue name their signals (`Signals: S-...`).
+- Every entry in the ledger issue names its signals (`Signals: S-...`), and a confirmed finding's issue carries its entry's text.
 
 When a person merges the pull request, the next run closes the issue. On the repository's default branch GitHub closes it at once, because the body says `Closes #N`; on any other base branch nothing closes until a run, unless `templates/serpette-close.yml` is installed, which runs the same script when a `serpette/` pull request is merged or closed. When a person closes it without merging, the finding is listed as `declined` and no run touches it again; what happens to it is theirs to decide. Never merge a `serpette/` pull request and never close one.
 
-A run in the cloud starts from a fresh checkout, so `.serpette/state.json` is kept on a branch named `serpette-state` by `scripts/run_state.py` (`restore` before the run type is decided, `save` at the end, after a skip too). The orchestrator calls both. `templates/serpette.yml` calls them as well, because it decides the run type before any model starts. The branch also holds a `README.md` that says the same thing for a person; never edit or merge the branch.
+A run in the cloud starts from a fresh checkout, so `.serpette/state.json` is kept on a branch named `serpette-state` by `scripts/run_state.py` (`restore` before the run type is decided, `save` at the end, after a skip too). The orchestrator calls both. `templates/serpette.yml` calls them as well, because it decides the run type before any model starts. The branch also holds a `README.md` that says the same thing for a person, with the scoreboard of what serpette has done so far (`scripts/scoreboard.py`); never edit or merge the branch.
 
 ## Questions for a person
 
@@ -34,7 +34,9 @@ The list (`../questions.md`) is the body of the one open issue labelled `serpett
 
 ## Labels (state machine)
 
-`serpette:hypothesis` -> `serpette:confirmed` | `serpette:rejected` -> `serpette:specified` -> `serpette:in-progress` -> `serpette:verified` | `serpette:blocked`
+`serpette:confirmed` -> `serpette:specified` -> `serpette:in-progress` -> `serpette:verified` | `serpette:blocked`
+
+A finding is an issue from the moment an investigation confirms it, never before. A rejected finding is a line in the ledger's `## Rejected` section. `serpette:hypothesis` and `serpette:rejected` are labels of earlier versions, which opened an issue for every item investigated; the scripts still read both.
 
 `serpette:blocked` means verification failed. No new execute work starts while a blocked issue is open.
 

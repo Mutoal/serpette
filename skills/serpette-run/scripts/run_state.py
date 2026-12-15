@@ -6,10 +6,12 @@ cloud, a scheduled job).
   run_state.py save      after a run, and after a skip: store it
 
 The state is on its own branch, `serpette-state`, in the target repository: `state.json`, which the
-scripts read, and a `README.md` saying the same thing for a person. Saving builds the commit
+scripts read, and a `README.md` saying the same thing for a person, with the scoreboard: what
+serpette has done for the repository so far, counted by scoreboard.py. Saving builds the commit
 without touching the working folder or the checked-out branch, so it can run at any point. No
 saved state is not an error: change_budget.py then decides from what is on disk, or on a full run.
-On `platform: local` both commands do nothing, because there nothing leaves the machine.
+On `platform: local` nothing leaves the machine: restore does nothing, and save writes the
+scoreboard to .serpette/scoreboard.md.
 Run from the root of the target repository. Needs permission to push that one branch.
 """
 import argparse
@@ -19,6 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import scoreboard
 from serpette_config import load_config
 
 STATE = Path(".serpette/state.json")
@@ -63,8 +66,8 @@ def restore(remote, scope_name):
     print(f"restored {STATE} from {remote}/{BRANCH} at {saved[:7]}")
 
 
-def page(state, scope_name):
-    """The state for a person. Built from the state alone, so an unchanged state gives an unchanged branch."""
+def page(state, scope_name, board=""):
+    """The state for a person. Built from the state and the scoreboard alone, so when neither changed the branch does not."""
     commit, carried = state.get("last_run_commit"), state.get("carried_over")
     last = f"{state['last_run_date']} ({state.get('last_run_type', 'type not recorded')})" if state.get("last_run_date") else "none yet"
     return "\n".join([
@@ -75,19 +78,43 @@ def page(state, scope_name):
         f"- Scanned up to: {f'`{commit[:7]}`' if commit else 'nothing yet'}",
         f"- Last full run: {state.get('last_full_run_date', 'none yet')}",
         "- Changed lines carried over from quiet days: "
-        + (f"{carried.get('lines')} (counted {carried.get('checked')})" if carried else "none"), ""])
+        + (f"{carried.get('lines')} (counted {carried.get('checked')})" if carried else "none"), ""]
+        + (["## So far", "", "Counted by script from the tracker, git and the cost log. \"not recorded\" means nobody counted, not zero.", "",
+            board] if board else []))
+
+
+def counted():
+    """The state with this run's cost folded into its running total, written back to disk."""
+    try:
+        state = json.loads(STATE.read_text())
+    except ValueError:
+        sys.exit(f"run_state.py: {STATE} is not valid JSON, so it is not saved")
+    before = json.dumps(state, sort_keys=True)
+    state = scoreboard.fold_cost(state)
+    if json.dumps(state, sort_keys=True) != before:
+        STATE.write_text(json.dumps(state, indent=2) + "\n")
+    return state
+
+
+def save_local():
+    if STATE.exists():
+        counted()
+    text = "# serpette: so far\n\nCounted by script from the tracker, git and the cost log. \"not recorded\" means nobody counted, not zero.\n\n" \
+        + scoreboard.text()
+    target = STATE.parent / "scoreboard.md"
+    if not target.exists() or target.read_text() != text:
+        STATE.parent.mkdir(exist_ok=True)
+        target.write_text(text)
+    print(f"platform local: the state stays on disk; scoreboard written to {target}")
 
 
 def save(remote, scope_name):
     if not STATE.exists():
         print(f"nothing to save: {STATE} does not exist")
         return
-    try:
-        state = json.loads(STATE.read_text())
-    except ValueError:
-        sys.exit(f"run_state.py: {STATE} is not valid JSON, so it is not saved")
+    state = counted()
     blob = must("hash-object", "-w", str(STATE))
-    readme = must("hash-object", "-w", "--stdin", feed=page(state, scope_name))
+    readme = must("hash-object", "-w", "--stdin", feed=page(state, scope_name, scoreboard.text()))
     parent = fetch(remote)
     mine = dict(zip(names(scope_name), (blob, readme)))
     kept = [row for row in (must("ls-tree", parent).splitlines() if parent else []) if row.split("\t")[1] not in mine]
@@ -107,7 +134,9 @@ def main():
     args = parser.parse_args()
     config = load_config()
     if config["platform"] == "local":
-        print("platform local: the state stays on disk, nothing to restore or save")
+        if args.command == "save":
+            return save_local()
+        print("platform local: the state stays on disk, nothing to restore")
         return
     (restore if args.command == "restore" else save)("origin", config["scope_name"])
 

@@ -1,6 +1,6 @@
 {
   "name": "serpette",
-  "description": "Serpette: skills that prune the bloat AI coding agents leave behind.",
+  "description": "Serpette: finds the duplicate code and conflicting rules AI coding agents leave behind, and fixes them in small, tested pull requests.",
   "owner": {
     "name": "Mutoal"
   },
@@ -8,7 +8,7 @@
     {
       "name": "serpette",
       "source": "./",
-      "description": "Agent skills that prune a codebase: find and remove the bloat AI coding agents leave behind, in small verified steps, on a schedule."
+      "description": "Finds the duplicate code and conflicting rules AI coding agents leave behind, and fixes them in small, tested pull requests."
     }
   ]
 }

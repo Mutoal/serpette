@@ -357,8 +357,9 @@ def account(args):
         else:
             problems.append(f"line {number}: write `{sid} issue <number>`, `{sid} ledger` or `{sid} discard <reason>`")
     problems += [f"{sid} has {n} lines; one signal, one disposition" for sid, n in seen.items() if n > 1]
+    # A lead is not a finding and nobody has to decide it; a line for one is accepted, not required.
     problems += [f"missing: {sid}  {s['kind']}  {' '.join(s['locations'][:2])}  {s['evidence'][:60]}"
-                 for sid, s in signals.items() if sid not in seen]
+                 for sid, s in signals.items() if sid not in seen and not s.get("lead")]
     if problems:
         sys.exit(f"the books do not balance ({len(signals)} signals, {len(problems)} problems):\n  " + "\n  ".join(problems))
     print(json.dumps({"signals": len(signals), **counts}))

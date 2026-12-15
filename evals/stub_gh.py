@@ -5,7 +5,9 @@ Test equipment only: evals/test_backlog.py copies it to a temporary folder as `g
 that folder first on PATH. It keeps issues and pulls in the JSON file named by STUB_GH_DATA,
 answers the handful of commands the scripts use in the shapes the real CLI returns, applies
 writes to that file, and appends every call to STUB_GH_LOG. STUB_GH_FAIL makes every call fail
-with that text, as an unauthenticated CLI does.
+with that text, as an unauthenticated CLI does. Like the real one it refuses a label the
+repository does not have, and with STUB_GH_OWN_PULLS it refuses a verdict on a pull request, as
+GitHub does for the account that opened it.
 """
 import json
 import os
@@ -38,9 +40,21 @@ def main():
     kind, verb, rest = args[0], args[1], args[2:]
     number = int(rest[0]) if rest and rest[0].isdigit() else None
     find = lambda rows: next(r for r in rows if r["number"] == number)  # noqa: E731
+    labels = {l["name"] for i in issues for l in i["labels"]} | {"bug", "serpette:questions"} | set(data.get("labels", []))
+    unknown = [name for flag in ("--label", "--add-label") for name in options(rest, flag) if name not in labels]
+    if unknown and kind in ("issue", "pr"):
+        sys.exit(f"could not add label: '{unknown[0]}' not found")
     if (kind, verb) == ("label", "list"):
-        names = sorted({l["name"] for i in issues for l in i["labels"]} | {"bug", "serpette:questions"})
-        print(json.dumps([{"name": name} for name in names]))
+        print(json.dumps([{"name": name} for name in sorted(labels)]))
+    elif (kind, verb) == ("label", "create"):
+        if rest[0] in labels:
+            sys.exit(f'label with name "{rest[0]}" already exists; use `--force` to update its color and description')
+        data.setdefault("labels", []).append(rest[0])
+    elif (kind, verb) == ("pr", "review"):
+        if os.environ.get("STUB_GH_OWN_PULLS") and "--comment" not in rest:
+            sys.exit("failed to create review: GraphQL: Review Can not approve your own pull request (addPullRequestReview)")
+        state = "APPROVED" if "--approve" in rest else "CHANGES_REQUESTED" if "--request-changes" in rest else "COMMENTED"
+        find(pulls)["reviews"].append({"state": state, "body": Path(option(rest, "--body-file")).read_text()})
     elif (kind, verb) == ("issue", "list"):
         wanted = option(rest, "--label")
         print(json.dumps([pick(i, rest) for i in issues if wanted in [l["name"] for l in i["labels"]]]))
@@ -55,7 +69,11 @@ def main():
         issue["state"] = "CLOSED"
         issue["comments"].append({"body": option(rest, "--comment", "")})
     elif (kind, verb) == ("issue", "edit"):
-        find(issues)["body"] = Path(option(rest, "--body-file")).read_text()
+        issue = find(issues)
+        if "--body-file" in rest:
+            issue["body"] = Path(option(rest, "--body-file")).read_text()
+        gone = options(rest, "--remove-label")
+        issue["labels"] = [l for l in issue["labels"] if l["name"] not in gone] + [{"name": n} for n in options(rest, "--add-label")]
     elif (kind, verb) == ("issue", "create"):
         new = max([r["number"] for r in issues + pulls], default=0) + 1
         issues.append({"number": new, "title": option(rest, "--title"), "state": "OPEN", "comments": [],

@@ -1,0 +1,11 @@
+{
+  "read": "2026-11-03",
+  "note": "A snapshot of Anthropic's first-party API list prices in US dollars per million tokens, read on the date above. Prices change and other providers charge differently: edit the numbers and the date here, or pass --usd to log_cost.py add, which always wins. A model that is not listed is reported as 'price unknown', never as 0. `cache_read` is the rate for tokens read from the prompt cache; tokens written to it cost the input rate times `cache_write_times_input` (kept for five minutes, or for an hour).",
+  "cache_write_times_input": {"5m": 1.25, "1h": 2.0},
+  "usd_per_million_tokens": {
+    "haiku": {"input": 0.10, "output": 0.50, "cache_read": 0.01},
+    "sonnet": {"input": 2.00, "output": 10.00, "cache_read": 0.10},
+    "opus": {"input": 4.00, "output": 20.00, "cache_read": 0.20},
+    "fable": {"input": 8.00, "output": 40.00, "cache_read": 0.20}
+  }
+}

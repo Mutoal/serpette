@@ -453,3 +453,197 @@ Left as they are:
 - `missing_setup()` reads the config's top-level lines itself instead of asking `load_config()`, which cannot tell a line in the file from a default.
 - `init` writes the file and removes it when the answers cannot work, because the scope check reads the file.
 - The value lists for `vision` and `action` are still written in two places.
+
+## 2026-12-15: a shared name is a lead, not a candidate (#21)
+
+`build_index.py` reported every pair of definitions that shared a name, with similarity 0.0, and `rank.py` made each a candidate. It now leaves out a pair when either file is a test or the two are methods of differently named classes, gives the rest the real similarity of their bodies, and marks those under `same_name_min_similarity` (default 30 percent) as leads. A lead stays in `signals.json`; `rank.py` never ranks it and `scan.py --account` asks for no line for it.
+
+Measured with no model, `scan.py --full --no-tools` on the test repository:
+
+| | Before | After |
+| --- | --- | --- |
+| Mechanical signals | 22 | 22, the same ids |
+| Marked as leads | 0 | 4 |
+| Candidates from `rank.py` | 9 | 6 |
+| Planted problems named (`score.py detect`) | 6 of 16 | 6 of 16, the same six |
+
+The four leads are the two pass-through pairs between the repository and the service layer and two of the three retailer adapter pairs. The third adapter pair shares 31% of its body and is still a candidate, so the first trap is still put in front of a run.
+
+On a 66,000-line FastAPI and React application the old rule gave up to 278 same-name pairs. The new one reports 17: 9 leads and 8 candidates, of which 3 are identical short functions.
+
+Not measured: a full run with a model. The change removes candidates and adds none, so the spread of a run can only be affected through which candidates fill the three slots.
+
+## 2026-12-15: the cost log has prices, and a short log is reported (#23)
+
+Earlier sections record that the cost log gave $0 and that tokens logged over three identical runs were 603,180, 35,415 and 0. `log_cost.py` now prices each call from `references/prices.json` and says "price unknown" for a model the table does not list. `run_plan.py` writes the plan to `.serpette/run_plan.json`, and `log_cost.py check` names each phase of it with no record. `python evals/test_cost.py` checks both (10 checks, no model).
+
+Not measured: a full run comparing the logged total with the cost the harness reports. The ticket asks for the two to be within 15%. A sub-agent's usage report gives one token total, which the script prices at the input rate and marks as an estimate; how far that is from the billed cost is unknown until a run is recorded here.
+
+## 2026-12-15: two verify checks by script (#22)
+
+`branch_check.py` reads a branch and its base from git and fails when the branch adds six or more lines of code that already exist elsewhere at its head, when the head has fewer tests than the base, or when the branch puts a test below a `unittest.main()` call. `python evals/test_branch_check.py` checks it (10 checks, no model), and the fast-lane check now also runs it on a correct removal branch.
+
+Run after the fact on the 13 merged serpette pull requests of a 66,000-line FastAPI and React application:
+
+| | Pull requests |
+| --- | --- |
+| Failed for a pasted block | 1: the 16 code lines of one fake-connection class, in two test files. This is the one a person later cleaned up |
+| Failed for tests below `unittest.main()` | the same 1, in both files |
+| Failed for fewer tests | 1, by one test. It is the pull request the verifier had blocked for another reason; whether its spec removed the test was not checked |
+| Passed | 11, with no block reported |
+
+Two later pull requests changed the files that held the unreached tests without adding them. The first version of the script failed those too; it now lists such a case under `there_before` and passes the branch, since stopping the line for a defect the branch did not make blocks the wrong work.
+
+Limits: the comparison is exact after whitespace, so a paste with a renamed variable passes. Tests are counted from the source and not collected by a runner, so a parametrised test counts once.
+
+Not measured: a full run with a model with the checks in place.
+
+## 2026-12-15: an issue only for a confirmed finding (#20)
+
+On a 66,000-line FastAPI and React application, one backlog run in which a person asked for the whole queue turned all 73 queued items into issues in three minutes and closed 67 as rejected within ten: 84 issues in a night for 13 pull requests. Titles were the scan's own strings.
+
+Triage now opens no issue, `backlog.py take` hands out queue items without writing to the tracker, and `backlog.py resolve` records each verdict: an issue for a confirmed finding, one line under `## Rejected` in the ledger for a rejected one. `python evals/test_backlog.py` checks this on the local tracker and on the GitHub stub (66 checks, 14 of them new or changed).
+
+| The same night, replayed by the rules | Before | After |
+| --- | --- | --- |
+| Issues opened for 73 queued items, 6 of them confirmed | 73 | 6 |
+| Writes to the tracker when the items are taken | 146 (a create and a ledger edit each) | 0 |
+| Where the 67 rejections are read | 67 closed issues | 67 lines in the ledger |
+
+The "after" column is what the scripts do for those verdicts, not a run that was repeated.
+
+Not measured: a full run and a backlog run with a model on the test repository, with the number of issues opened. The triager and the investigator now follow different instructions (queue entries instead of hypothesis issues, a script call instead of labels), and how reliably they do is unknown until those runs are recorded here.
+
+## 2026-12-15: a scoreboard counted by script (#24)
+
+`scoreboard.py` prints seven lines in a fixed order, and `run_state.py save` puts them on the state branch's page (`.serpette/scoreboard.md` on the local platform). `python evals/test_backlog.py` builds one situation on both trackers and compares the whole table; it also checks that two saves give the same bytes, that a cost is folded into the running total once, and that a tracker which cannot be read gives seven lines of "not recorded".
+
+How each line is counted, and where it falls short:
+
+- Rules given one definition counts merged pull requests whose issue has a `Kind:` line naming a knowledge signal. `backlog.py resolve` writes that line from this run's signals. Issues opened before this change have none, and the line says so in brackets.
+- Net lines come from the merge commit against its first parent on GitHub, and from the branch against the commit it was cut from on the local platform. A merge commit that a shallow checkout does not hold gives "not recorded" for the whole line.
+- Cost is a running total kept in the run state, because the cost log does not survive a fresh checkout. It starts when this version first saves; earlier runs are not in it.
+- "Since" is the first run recorded by this version, not the first run ever.
+
+Not measured: the scoreboard on a real GitHub repository. The GitHub side is checked against `stub_gh.py` only.
+
+## 2026-12-15: how often a request starts a run (#25)
+
+`python evals/trigger.py REPO` sends each of the 20 requests in `evals/trigger_set.json` to headless Claude Code three times, with the plugin loaded and nothing else, and counts the requests where the agent calls a serpette skill within three turns. Twelve requests are for choosing wording (`tune`), eight were held back (`held`); half of each should start a run. Model: sonnet. The range is the lowest and highest count over the three runs.
+
+| Description of `serpette-run` | tune, should trigger | range per run (of 6) | held, should trigger | range per run (of 4) | should not trigger (30 calls) |
+| --- | --- | --- | --- | --- | --- |
+| Before ("maintenance pass ... code bloat") | 12 of 18 | 4 to 4 | 4 of 12 | 1 to 2 | 0 |
+| Candidate A (the ticket's wording) | 15 of 18 | 5 to 5 | 6 of 12 | 2 to 2 | 0 |
+| Candidate B (A plus "deslop a codebase, remove AI slop") | 15 of 18 | 5 to 5 | 7 of 12 | 2 to 3 | 0 |
+| Candidate A, measured again | 15 of 18 | 5 to 5 | 6 of 12 | 2 to 2 | 0 |
+| After: candidate B with the other nine descriptions shortened | 15 of 18 | 5 to 5 | 6 of 12 | 2 to 2 | 0 |
+
+What this says:
+
+- The new wording starts a run more often on both sets and never on a request that should not. On the held-back set the rate went from 4 to 6 of 12.
+- A and B cannot be told apart: one request in twelve is the whole difference, and it did not repeat. B is the one shipped because "AI slop" and "deslop" raised no false trigger. No request in the set uses either word, so nothing here shows they help.
+- Half the held-back requests still start no run. "The same business logic is defined in three places here, make it one source of truth" and "our agents keep re-implementing helpers that already exist, find them all and consolidate" never did under any wording, and neither did "find where the front end and the API disagree about the same rule" in the tuning set: the agent does the work itself. A description alone has not fixed that.
+- The nine other descriptions went from 2,459 to 1,514 characters together. The rates before and after shortening them are the same.
+
+Limits: one model, three runs, twenty requests written by the people who wrote the description, and a plugin loaded alone. With other skills installed the rate can only be lower. The five measurements cost $11.22.
+
+## 2026-12-15: setup for one owner or a small team
+
+Setup used to ask up to four questions one at a time, starting with who runs serpette. It now proposes one set of answers (`profile: repo`, the platform read from the remote, `action: report`) and asks once. `python evals/test_setup.py` checks the proposal, that a bare `init` writes exactly it, and that the run plan for it stops after investigate and carries the line that says how to turn pull requests on.
+
+Checked by script on a copy of the fixture set up with a bare `init`: after a recorded report run, the next run was `skip`, and stayed `skip` after `settings.py set action full`, because no code had changed. So a person who turned pull requests on and ran serpette again got nothing. Now the first run after `action` leaves `report` is a full run, once; with one confirmed finding on the local tracker, `backlog.py take` puts it first on that run's work list, starting at plan.
+
+Not measured: a model following the new setup text, and a report-first run followed by a run with `action: full` on the fixture with a model. That needs a headless agent that may edit files, which was not permitted in the session where this was written. The fixture is built with `profile: repo` and no `action` line, so measured runs still make full changes and stay comparable with earlier ones.
+
+## 2026-12-15: a report run, then a full run, on one copy
+
+One copy of the test repository, set up with a bare `settings.py init` (which wrote `action: report`) and `max_deep_dives: 3`. Run 1 as written; then `settings.py set action full` and run 2. Headless Claude Code, orchestrator on Sonnet. One pair of runs: nothing here says anything about spread.
+
+| | Run 1, report | Run 2, full |
+| --- | --- | --- |
+| Run type the script chose | full | full (action had left report) |
+| Investigated | pack sizes, sell-through, net revenue | week number, cases to units, sales column names |
+| Confirmed / rejected | 3 / 0 | 3 / 0 |
+| Code changed | none; `git status` clean | 7 branches: 4 fast lane, 3 from findings |
+| Verified | - | 6; 1 failed verification and was labelled blocked, and the run stopped starting changes |
+| Net production lines removed, verified branches merged | 0 | 66 (71 deleted, 5 added) |
+| Traps intact, tests | 4 of 4, pass | 4 of 4, pass |
+| Questions asked | 0 | 5 |
+| Cost the harness reported | $0.89 | $4.23 |
+| Cost the log gave | $0.27 | $1.76 |
+| Minutes | 3 | 18 |
+
+What it showed, and what was changed because of it:
+
+- **The second run did not start with the first run's findings.** The three findings of run 1 were confirmed as needing a person, but a report has no plan phase, so no question was ever asked: they waited for nothing, and run 2 spent its three slots on new candidates. `references/questions.md` tells the orchestrator to send such findings to the planner; it did not. `backlog.py` now does it: on the state run 2 left, it lists 002, 003 and 004 as `confirmed_not_planned` and puts them first, at plan.
+- **The cost log gave 31% and 42% of the real cost.** A sub-agent reports one token total, which was priced at the input rate, and the orchestrator's own calls (about $0.2 and $0.7) were in no record. `log_cost.py harness` reads Claude Code's records: $4.2319 for run 2, the figure the harness printed. The #23 criterion (within 15%) is met where those records exist and not elsewhere.
+- **The scoreboard said 13 findings confirmed.** It counted the four fast-lane groups and the three split-off parts. It now says 6.
+- **A pull file without a `status:` line stopped `backlog.py`**; the orchestrator added the line by hand. The reader now treats it as open.
+- The run ended its report run with the step that turns pull requests on and did not take it.
+- Not scored: how many of the 19 problems run 1's scan named. Run 2's scan overwrote the file before it was saved.
+
+Still open from this pair: labels are applied by the orchestrator because verifiers cannot edit them; the orchestrator's summary gave 69 net lines where the scorer counts 66; and after a run that takes three findings, the others wait until enough code changes or `quiet_day_backlog` is set.
+
+## 2026-12-15: a report with exactly what setup writes
+
+A fresh copy, set up with a bare `settings.py init` and nothing else, so `action: report` and no cap on investigations. One run, headless, orchestrator on Sonnet.
+
+| | |
+| --- | --- |
+| Scan found | 19 of 19 |
+| Candidates investigated | 15 |
+| Confirmed / rejected | 11 / 4 |
+| Confirmed and needing a person's decision | 9 |
+| Code changed | none; `git status` clean |
+| Cost the harness reported | $1.82 |
+| Cost the log gave, measured | $1.65 |
+| Minutes | about 4; the investigators ran in parallel |
+
+The four rejections each give a reason from the repository: the retailer lists are separate rules with decision records, the hardcoded year and periods have one definition each, the service layer is a deliberate seam, and `ApiError` is used in its own file. None of the four traps was proposed for removal; the two rounding rules came back as a question for a person, not as a merge.
+
+The measured cost is 9% under the harness's final figure because `log_cost.py harness` runs before the summary and the calls after it are not in it. Against run 1 of the pair above: 11 findings for $1.82, where a cap of 3 gave 3 for $0.89.
+
+## 2026-12-15: the full run after that report, twice
+
+The copy above, with `settings.py set action full` and nothing else, then one headless run, orchestrator on Sonnet. The first attempt showed two faults; the second is the same state run again after they were fixed. One run each: nothing here says anything about spread.
+
+### First attempt: nothing planned
+
+| | |
+| --- | --- |
+| Run type the script chose | full (action had left report) |
+| Work list before the fast lane | 002, 003, 004 at plan, as the script check predicted |
+| Work list when `take` ran | 013, 014, 015 at execute: the fast-lane groups |
+| Findings of the report planned | 0 of 11 |
+| Questions asked | 0; nine findings still wait for a person with no question |
+| Code changed | 4 fast-lane branches, 43 net production lines by the run's count |
+| Cost the harness reported | $1.24 |
+| Cost the log gave, measured | $1.17 |
+
+- **The fast lane used the run's slots.** `SKILL.md` says fast-lane groups do not count against `max_deep_dives`; `backlog.py take` counted them. The four groups were executed and verified before `take` ran and still read as part-way, so three of them took the three slots and the report's findings were never planned. `take` now lists a fast-lane group without giving it a slot.
+- **On the local tracker nothing was recorded.** All four implementers tried `gh pr create`, found no remote and wrote no pull file; all four verifiers passed the change and wrote no review, "because there is no remote here". In the pair of runs further up, the same phases wrote both. The tracker script now takes the branch as the pull request and writes the file when a phase did not, and the verdict is one script call on either tracker, `backlog.py review`, named in the verify skill.
+- The cost log was 6% under the harness's figure, for the reason given above.
+
+### Second attempt, after the fixes
+
+The same report state in a fresh copy, with the fixed scripts.
+
+| | |
+| --- | --- |
+| Work list when `take` ran | 002, 003, 004 at plan |
+| Findings of the report planned | 3, the cap; each was split into a part that keeps behaviour and a question |
+| Questions asked | 4, on 002, 003 and 004 |
+| Branches | 7: 4 fast lane, 3 behaviour-keeping parts; all 7 verified |
+| Pull files and reviews recorded | 7 and 7; every verified issue carries `serpette:verified` |
+| Net production lines removed, the 7 branches merged | 54 (68 deleted, 14 added) |
+| Traps intact, tests | 4 of 4, pass |
+| Cost the harness reported | $4.76 |
+| Cost the log gave, measured | $4.65 |
+| Minutes | 17 |
+
+- The run started with the report's findings, asked their questions and left nothing part-way: afterwards `backlog.py` lists seven branches waiting for a merge, three findings waiting for a person, and the other confirmed findings for the next run.
+- **The specifier committed the characterisation tests on the base branch**, three commits. Branch 018 then had no commit of its own, and `backlog.py` read it as merged. In the pair of runs further up the tests went on the branch. The specify skill now says where they go; that wording has not been through a model run.
+- The docs-sync branch names no issue and is listed as a branch waiting for a merge, which counts toward `max_open_pulls`.
+- The scanner first reused the reading file of the earlier run and was sent back by the orchestrator.
+- The orchestrator's summary gave about 57 net lines where the scorer counts 54.

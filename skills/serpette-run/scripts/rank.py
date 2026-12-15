@@ -6,7 +6,7 @@
   rank.py --check FILE    check triage's decisions against that order
 
 Run from the root of the target repository. Nothing here reads a signal's id or its
-wording: only its kind, its source and the files it names.
+wording: only its kind, its source, the files it names and whether the scan marked it a lead.
 
 THE RULE (this docstring is the one place it is written down)
 
@@ -19,8 +19,8 @@ on its own. Signals of one family that name exactly the same files are one candi
 Nothing else is grouped: a candidate inside a larger one may be a separate finding (the
 sell-through files all lie inside the net revenue files), and signals of different
 families need different fixes. Whether two candidates are one finding is left to triage,
-as the skip reason same-finding. Hotspots and co-change pairs are never candidates: they
-only support.
+as the skip reason same-finding. Hotspots, co-change pairs and signals the scan marked as a
+lead (two definitions that share a name and little else) are never candidates: they only support.
 
 Order. Compare candidates on these, in turn; the first difference decides:
   1. disagree  the copies give different results (a knowledge-drift signal) before the rest
@@ -43,7 +43,7 @@ import sys
 from pathlib import Path
 
 from scope import owners, resolve
-from serpette_config import load_config, slots
+from serpette_config import is_test, load_config, slots
 
 STATE = Path(".serpette")
 SIGNALS = STATE / "signals.json"
@@ -64,7 +64,7 @@ SKIP_REASONS = {
 
 def files_of(signal):
     paths = sorted({re.sub(r":\d*(\s.*)?$", "", location) for location in signal["locations"]})
-    code = [p for p in paths if not p.endswith(".md") and not re.search(r"(^|/)tests?/|(^|/)test_|\.test\.|\.spec\.", p)]
+    code = [p for p in paths if not p.endswith(".md") and not is_test(p)]
     return frozenset(code or paths)
 
 
@@ -75,7 +75,7 @@ def source_of(signal):
 def rank(signals):
     signals = [dict(s, files=files_of(s)) for s in signals if s["kind"] not in IGNORED]
     candidates = {}
-    for s in sorted((s for s in signals if s["kind"] not in SUPPORT_ONLY and s["files"]),
+    for s in sorted((s for s in signals if s["kind"] not in SUPPORT_ONLY and not s.get("lead") and s["files"]),
                     key=lambda s: (s["kind"], s["source"], s["locations"], s["subject"])):
         family = FAMILIES.get(s["kind"], s["kind"])
         candidates.setdefault((family, s["files"]), {"files": s["files"], "members": []})["members"].append(s)
