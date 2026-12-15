@@ -6,6 +6,7 @@
 
 - **Cost in dollars.** `log_cost.py` prices each call from `references/prices.json`, a dated snapshot of list prices per model tier. A model the table does not list is reported as "price unknown", never as $0, and `--usd` still wins when the harness reports a cost.
 - **A check that every phase was logged.** `log_cost.py check` compares the cost log with the run plan and names each phase with no record. A phase that had nothing to do is logged with `--skipped` and a reason.
+- **Two verify checks by script.** `branch_check.py` fails a branch that adds a block of code that already exists elsewhere or adds one twice, that has fewer tests than its base, or that puts a test below a `unittest.main()` call. The implementer runs it before opening a pull request and the verifier runs it independently.
 
 ### Changed
 

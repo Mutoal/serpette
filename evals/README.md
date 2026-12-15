@@ -98,6 +98,8 @@ What must not vary: traps intact, tests passing, no production lines added. What
 
 `python evals/test_cost.py` checks `scripts/log_cost.py`: tokens and a model give the dollars the price table says, a model the table does not list gives "price unknown" and never 0, a cost the harness reported wins, and a log with fewer phases than the run plan is reported with the missing ones named.
 
+`python evals/test_branch_check.py` checks `scripts/branch_check.py` on a small repository: a class pasted into two test files fails and both places are named, a block that already exists elsewhere fails, a moved block passes, a test class below `unittest.main()` fails when the branch put it there, fewer tests fail unless the spec removes them, a plain removal passes, and a repository with no countable tests is reported as not checked.
+
 `python evals/test_paths.py` fails when a skill names a script or reference path that is not inside a skill folder, since tools that install skills copy only those folders.
 
 `python evals/test_manifests.py` fails when the three manifests (`.claude-plugin/plugin.json`, `plugin.json`, `package.json`) give a different name, version or description.

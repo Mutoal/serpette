@@ -478,3 +478,22 @@ Not measured: a full run with a model. The change removes candidates and adds no
 Earlier sections record that the cost log gave $0 and that tokens logged over three identical runs were 603,180, 35,415 and 0. `log_cost.py` now prices each call from `references/prices.json` and says "price unknown" for a model the table does not list. `run_plan.py` writes the plan to `.serpette/run_plan.json`, and `log_cost.py check` names each phase of it with no record. `python evals/test_cost.py` checks both (10 checks, no model).
 
 Not measured: a full run comparing the logged total with the cost the harness reports. The ticket asks for the two to be within 15%. A sub-agent's usage report gives one token total, which the script prices at the input rate and marks as an estimate; how far that is from the billed cost is unknown until a run is recorded here.
+
+## 2026-12-15: two verify checks by script (#22)
+
+`branch_check.py` reads a branch and its base from git and fails when the branch adds six or more lines of code that already exist elsewhere at its head, when the head has fewer tests than the base, or when the branch puts a test below a `unittest.main()` call. `python evals/test_branch_check.py` checks it (10 checks, no model), and the fast-lane check now also runs it on a correct removal branch.
+
+Run after the fact on the 13 merged serpette pull requests of a 66,000-line FastAPI and React application:
+
+| | Pull requests |
+| --- | --- |
+| Failed for a pasted block | 1: the 16 code lines of one fake-connection class, in two test files. This is the one a person later cleaned up |
+| Failed for tests below `unittest.main()` | the same 1, in both files |
+| Failed for fewer tests | 1, by one test. It is the pull request the verifier had blocked for another reason; whether its spec removed the test was not checked |
+| Passed | 11, with no block reported |
+
+Two later pull requests changed the files that held the unreached tests without adding them. The first version of the script failed those too; it now lists such a case under `there_before` and passes the branch, since stopping the line for a defect the branch did not make blocks the wrong work.
+
+Limits: the comparison is exact after whitespace, so a paste with a renamed variable passes. Tests are counted from the source and not collected by a runner, so a parametrised test counts once.
+
+Not measured: a full run with a model with the checks in place.
