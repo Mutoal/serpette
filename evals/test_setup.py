@@ -100,7 +100,7 @@ class Setup(unittest.TestCase):
         self.assertEqual((out["vision"], out["action"], out["vision_files"], out["reach_files"]), ("all", "full", "all", "all"))
         self.assertEqual(self.run_script("run_plan.py")["phases"][-1]["phase"], "docs-sync")
         self.write(".serpette/config.yaml", "profile: repo\nplatform: local\naction: report\n")
-        self.assertEqual([p["phase"] for p in self.run_script("run_plan.py")["phases"]], ["scan", "triage", "investigate"])
+        self.assertEqual([p["phase"] for p in self.run_script("run_plan.py")["phases"]], ["scan", "triage", "investigate", "ask"])
 
     def test_team_reads_the_files_that_share_knowledge_with_its_area_and_changes_only_the_area(self):
         self.write(".serpette/config.yaml", "profile: team\nplatform: local\nscope: [payments/]\n")
@@ -156,7 +156,7 @@ class Setup(unittest.TestCase):
         self.assertEqual(out["wrote"], proposed, "a yes writes exactly what was shown")
         self.assertIn("set action full", out["then"])
         plan = self.run_script("run_plan.py")
-        self.assertEqual([p["phase"] for p in plan["phases"]], ["scan", "triage", "investigate"], "nothing that changes code")
+        self.assertEqual([p["phase"] for p in plan["phases"]], ["scan", "triage", "investigate", "ask"], "nothing that changes code")
         self.assertIn("set action full", plan["next"])
         self.assertEqual(plan["max_deep_dives"], "all", "a report investigates every candidate")
         self.assertEqual(self.run_script("change_budget.py"), "full")
