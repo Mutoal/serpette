@@ -26,7 +26,7 @@ For an issue labelled `serpette:fast-lane`, check 1 becomes: `python ../serpette
 
 ## Output
 
-A review comment with pass or fail per check and the numbers.
+A review with pass or fail per check and the numbers. Write it to a file and record it with `python ../serpette-run/scripts/backlog.py review --issue <N> --verdict pass|fail --evidence <file>`, run from the base branch. The script posts the review where this run's tracker keeps reviews and moves the label, so there is nothing else to post, label or approve. On `platform: local` there is no remote and no pull request number: the branch is the pull request, and the script writes the review to a file. Record the verdict on every platform: a change with no recorded verdict is verified again by the next run.
 
-- All pass: label `serpette:verified` and approve. A human still merges.
-- Any fail: request changes naming the failing check, and label the issue `serpette:blocked`. That stops the line: the orchestrator starts no further execute work until a person or a later run clears it. Do not fix the problem yourself; an inspector who repairs what they inspect is no longer independent.
+- All pass: `--verdict pass`. The issue becomes `serpette:verified`. A human still merges.
+- Any fail: `--verdict fail`, with the failing check named in the file. The issue becomes `serpette:blocked`, which stops the line: the orchestrator starts no further execute work until a person or a later run clears it. Do not fix the problem yourself; an inspector who repairs what they inspect is no longer independent.

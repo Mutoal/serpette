@@ -13,10 +13,10 @@ Everything lives under `.serpette/` in the target repo. Keep that folder out of 
 | Comment | Append under `## Comments` with a `### <phase>, <date>` heading |
 | Change label | Edit the `labels` line |
 | Close | Set `state: closed` and say why in a comment |
-| Open PR | Commit on a branch `serpette/<NNN>-<slug>` cut from the base branch, then write `.serpette/pulls/<NNN>.md` |
+| Open PR | Commit on a branch `serpette/<NNN>-<slug>` cut from the base branch, then write `.serpette/pulls/<NNN>.md`. The branch is the pull request: `backlog.py` writes the file from the branch when a phase did not, without a description |
 | Questions for a person | `.serpette/questions.md`, written by `scripts/questions.py` (see `../questions.md`). A person answers by editing the file |
 | Scoreboard | `.serpette/scoreboard.md`, written by `python scripts/run_state.py save` at the end of a run: what serpette has done so far, counted by script |
-| Review | Write `.serpette/reviews/<NNN>.md`: pass or fail per check, then `approved` or `changes requested` |
+| Review | `python scripts/backlog.py review --issue <NNN> --verdict pass\|fail --evidence <file>` writes `.serpette/reviews/<NNN>.md` (pass or fail per check, then `approved` or `changes requested`) and sets the label |
 
 Phases without editing tools (the verifier) make these changes with a shell command that writes the one file or rewrites the one line, never with a broader edit.
 

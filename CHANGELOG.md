@@ -9,11 +9,19 @@
 - **A check that every phase was logged.** `log_cost.py check` compares the cost log with the run plan and names each phase with no record. A phase that had nothing to do is logged with `--skipped` and a reason.
 - **A scoreboard.** `run_state.py save` writes what serpette has done for the repository so far to the page on the `serpette-state` branch, or to `.serpette/scoreboard.md` on the local platform: pull requests merged and opened, rules given one definition, questions answered, findings confirmed and rejected, net lines with their sign, and cost. `scoreboard.py` counts each from the tracker, git or the cost log; a line it cannot count says "not recorded".
 - **Two verify checks by script.** `branch_check.py` fails a branch that adds a block of code that already exists elsewhere or adds one twice, that has fewer tests than its base, or that puts a test below a `unittest.main()` call. The implementer runs it before opening a pull request and the verifier runs it independently.
+- **A recorded verdict.** `backlog.py review --issue N --verdict pass|fail --evidence FILE` records the verifier's verdict on either tracker: the review (a file on the local tracker, a pull request review on GitHub) and the label, `serpette:verified` or `serpette:blocked`. In one run on the local tracker no verifier wrote its review, and every verified change read as unfinished.
 - **A trigger measurement.** `evals/trigger.py` and `evals/trigger_set.json` measure how often a request starts a serpette run, for the current description or a candidate.
 
 ### Fixed
 
 - The scoreboard's running cost missed a call logged in the same second as the last one counted.
+- Two runs on the same day replaced each other's cost, because the run id is the date. A run is now its id and the time it started.
+- Fast-lane groups left part-way used the run's slots, so a full run after a report could spend all three on them and plan none of the report's findings. They are on the work list and use no slot.
+- On the local tracker a branch without a pull file read as a change nobody had made. The branch is the pull request: the tracker script writes the file from the branch when a phase did not.
+- Investigators that recorded a verdict at the same moment could lose one. `backlog.py resolve` takes a lock.
+- A second `take` in one run could drop an item the first had handed out, and its verdict was then refused.
+- A run that was cut short left `.serpette/taken.json` behind, and the next run got no slots. The file is removed when a run starts.
+- On a GitHub repository without the `serpette:confirmed` or `serpette:needs-human` label, opening a confirmed finding failed. The script creates the labels it needs.
 - The scoreboard counted fast-lane groups and parts a planner split off as confirmed findings.
 - A pull file written without a `status:` line stopped `backlog.py`.
 - The local tracker opens its first issue when the `.serpette/issues` folder does not exist yet.

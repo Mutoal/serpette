@@ -5,12 +5,12 @@ Skills speak in abstract operations. This file maps them to the `gh` CLI. An MCP
 | Operation | Command |
 | --- | --- |
 | List findings | `python scripts/backlog.py` (in the `serpette-run` skill's folder): the tracker sorted into blocked, waiting for a person, waiting for a merge, declined, part-way, rejected and queued. It calls `gh` itself |
-| Open issue | Only a confirmed finding is an issue, and `python scripts/backlog.py resolve` opens it. For the ledger, a fast-lane group or a split: `gh issue create --title ... --body-file ... --label <its label>`, and `--label <scope_label>` when the run plan prints one (create the label first if the repository lacks it: `gh label create <scope_label> --force`) |
+| Open issue | Only a confirmed finding is an issue, and `python scripts/backlog.py resolve` opens it, creating its labels when the repository lacks them. For the ledger, a fast-lane group or a split: `gh issue create --title ... --body-file ... --label <its label>`, and `--label <scope_label>` when the run plan prints one (create the label first if the repository lacks it: `gh label create <scope_label> --force`) |
 | Split a finding | A new issue whose body starts with the line `Part of #N`, with a stage label of its own. Only the planner does this, for the part of a finding that need not wait for a person. Steps of a spec are never issues |
 | Comment | `gh issue comment N --body-file ...` |
 | Change label | `gh issue edit N --add-label serpette:specified --remove-label serpette:confirmed` |
 | Open PR | Push a branch `serpette/<N>-<slug>`, then `gh pr create --title ... --body-file ... --label serpette` (and the scope label, as for issues), with a line `Closes #N` in the body naming the one issue it implements, and a line `Owners:` listing what `python scripts/scope.py owners <changed files>` prints, in backticks so nobody is notified by serpette (GitHub requests code-owner reviews itself where the repository asks for them) |
-| Review | `gh pr review N --approve` / `--request-changes --body-file ...` |
+| Review | `python scripts/backlog.py review --issue N --verdict pass\|fail --evidence <file>`: it reviews the pull request that closes the issue (as a comment when GitHub takes no verdict from the account that opened it) and sets `serpette:verified` or `serpette:blocked` |
 
 ## What the scripts rely on
 

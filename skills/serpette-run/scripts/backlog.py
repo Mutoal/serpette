@@ -8,15 +8,18 @@
   backlog.py resolve --item N --verdict confirmed --evidence FILE [--title T] [--needs-human]
   backlog.py resolve --item N --verdict rejected --reason "one line"
                                 record what the investigation of a queue item found
+  backlog.py review --issue N --verdict pass|fail --evidence FILE
+                                record the verifier's verdict: the review, and the label
 
 The same rules on the local tracker and on GitHub; tracker.py reads and writes whichever the
 config names. Run from the root of the target repository, on the base branch.
 
 Slots per run: `max_deep_dives`, or `quiet_day_backlog` on a backlog run. They are filled in
 a fixed order: findings an earlier run left part-way (furthest along first), then the ledger
-queue from the top, where triage puts this run's candidates. Nothing is taken while an issue
-is blocked or `max_open_pulls` branches are waiting for a person to merge, and a queue item
-that touches a file an unmerged branch changes waits for that branch.
+queue from the top, where triage puts this run's candidates. A fast-lane group left part-way
+is on the work list and uses no slot: the fast lane is not counted against the cap. Nothing is
+taken while an issue is blocked or `max_open_pulls` branches are waiting for a person to merge,
+and a queue item that touches a file an unmerged branch changes waits for that branch.
 
 A confirmed finding is one issue, and nothing else is. A queue item is investigated from the
 ledger. `resolve` opens an issue only for a finding the investigation confirmed; a rejected one
@@ -26,15 +29,24 @@ application opened 73 issues from its queue and closed 67 of them as rejected wi
 
 The cap is kept here, not by the caller. `take` writes the items it handed out to
 .serpette/taken.json, `resolve` refuses any other item, and a second `take` in the same run
-counts what the first one already resolved (change_budget.py --record ends the run and removes
-the file). `--all` is for a person who asks for the whole queue: the work list then says how
-many investigations that is, before any starts.
+counts what the first one already resolved and keeps what it handed out and nobody has resolved
+yet. The file belongs to one run: change_budget.py removes it when a run starts and when one is
+recorded, so a run that was cut short leaves the next one its slots. `resolve` takes a lock, so
+investigators that finish together record their verdicts one after the other. `--all` is for a
+person who asks for the whole queue: the work list then says how many investigations that is,
+before any starts.
+
+`review` is how a verifier's verdict is recorded on either tracker: the review itself (a file
+under .serpette/reviews/ on the local tracker, a pull request review on GitHub) and the label,
+`serpette:verified` or `serpette:blocked`. A change with no recorded verdict is verified again
+by the next run.
 
 A title must be something a person can read: at least three words, and not the scan's own
 wording ("same-name match", "similarity"). `resolve` refuses any other title and leaves the
 item in the ledger; pass a better one with --title.
 """
 import argparse
+import contextlib
 import datetime as dt
 import json
 import re
@@ -187,7 +199,8 @@ def survey(write):
         if phase == "execute" and issue["id"] in has_pull:
             phase = "verify"
         if phase and not where.reviewed(issue["id"]):
-            resume.append({"issue": issue["id"], "title": issue.get("title", ""), "start_at": phase})
+            resume.append({"issue": issue["id"], "title": issue.get("title", ""), "start_at": phase,
+                           **({"fast_lane": True} if "serpette:fast-lane" in issue["labels"] else {})})
     out["confirmed_not_planned"] = [{"issue": i["id"], "title": i.get("title", "")} for i in opened if i["id"] in unasked]
     order = [p for _, p in STAGES]
     out["in_flight"] = sorted(resume, key=lambda r: (order.index(r["start_at"]), number_key(r["issue"])))
@@ -227,12 +240,20 @@ def take(out, cfg, where, entries, run_type, everything=False):
     if "stopped" in out:
         limit = 0
     before = taken_now()
-    slots = max(cap(limit) - len(before["resolved"]), 0)  # what this run already investigated counts
-    work = out["in_flight"][:slots]
-    for item in entries[:max(slots - len(work), 0)]:
+    born = {r[2] for r in before["resolved"] if len(r) > 2 and r[2]}  # the issues this run's own verdicts opened
+    # No slot for a fast-lane group, which has a lane of its own, nor for a finding this run confirmed: its
+    # slot was counted when it was investigated.
+    free = [] if "stopped" in out else [r for r in out["in_flight"] if r.get("fast_lane") or r["issue"] in born]
+    rest = [r for r in out["in_flight"] if r not in free]
+    # Handed out earlier in this run and not resolved yet: still this run's, and still using its slot.
+    held = [e for e in entries if [e["ledger"]["id"], e["number"]] in before["items"]]
+    slots = max(cap(limit) - len(before["resolved"]) - len(held), 0)  # what this run already investigated counts
+    work = free + rest[:slots]
+    new = held + [e for e in entries if e not in held][:max(slots - len(rest[:slots]), 0)]
+    for item in new:
         work.append({"item": item["number"], "ledger": item["ledger"]["id"], "title": item["title"],
                      "text": item["text"], "start_at": "investigate"})
-    out["queue"] = out["queue"][max(slots - len(out["in_flight"][:slots]), 0):]
+    out["queue"] = [q for q, e in zip(out["queue"], entries) if e not in new]
     investigations = sum(w["start_at"] == "investigate" for w in work)
     out.update(run_type=run_type, slots=limit, work=work, investigations=investigations)
     if limit == "all":
@@ -295,30 +316,64 @@ def resolve(args):
             body = "".join(sections)
         result = {"item": item["number"], "verdict": "rejected", "ledger": ledger["id"], "title": item["title"]}
     where.replace_in_body(ledger, ledger["body"], body)
-    taken["resolved"].append([ledger["id"], item["number"]])
+    taken["resolved"].append([ledger["id"], item["number"], result.get("issue", "")])
     TAKEN.write_text(json.dumps(taken) + "\n")
     print(json.dumps(result))
 
 
+def review(args):
+    """Record the verifier's verdict on one issue's change, where this run's tracker keeps reviews."""
+    refuse = lambda message: sys.exit(f"backlog.py review: {message} Nothing was written.")  # noqa: E731
+    where = tracker(load_config())
+    issue = next((i for i in where.issues() if i.get("state") == "open" and number_key(i.get("id", "")) == number_key(args.item)), None)
+    if issue is None:
+        refuse(f"there is no open issue {args.item}.")
+    if not args.evidence:
+        refuse("a verdict needs --evidence FILE: pass or fail for each check, with the numbers.")
+    where.review(issue, args.verdict == "pass", Path(args.evidence).read_text())
+    print(json.dumps({"issue": issue["id"], "verdict": args.verdict,
+                      "label": "serpette:verified" if args.verdict == "pass" else "serpette:blocked"}))
+
+
+@contextlib.contextmanager
+def one_at_a_time():
+    """Investigators finish at the same moment, and each verdict rewrites the ledger and taken.json whole:
+    without a turn each, the later one writes back a copy that lacks the earlier one's change."""
+    TAKEN.parent.mkdir(exist_ok=True)
+    with open(TAKEN.parent / "resolve.lock", "w") as handle:
+        try:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        except ImportError:  # no such lock on this system: one verdict at a time is then the caller's to keep
+            pass
+        yield
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", nargs="?", choices=["take", "resolve"])
+    parser.add_argument("command", nargs="?", choices=["take", "resolve", "review"])
     parser.add_argument("--run-type", choices=["backlog", "incremental", "full"])
     parser.add_argument("--all", action="store_true", help="take: a person asked for the whole queue; lifts the cap for this run")
-    parser.add_argument("--item", help="resolve: the queue item's number, from the work list")
-    parser.add_argument("--verdict", choices=["confirmed", "rejected"])
+    parser.add_argument("--item", "--issue", help="resolve: the queue item's number, from the work list; review: the issue's number")
+    parser.add_argument("--verdict", choices=["confirmed", "rejected", "pass", "fail"])
     parser.add_argument("--title", help="resolve: a title for the issue, when the queue item's own cannot be used")
-    parser.add_argument("--evidence", metavar="FILE", help="resolve: what the investigation found, for a confirmed finding")
+    parser.add_argument("--evidence", metavar="FILE", help="resolve: what the investigation found, for a confirmed finding; "
+                                                           "review: the verifier's table of checks")
     parser.add_argument("--reason", help="resolve: one line, for a rejected finding")
     parser.add_argument("--needs-human", action="store_true", help="resolve: the fix would change behaviour, so a person decides")
     args = parser.parse_args()
     if args.command == "take" and not args.run_type:
         parser.error("take needs --run-type")
-    if args.command == "resolve" and not (args.item and args.verdict):
-        parser.error("resolve needs --item and --verdict")
+    if args.command == "resolve" and not (args.item and args.verdict in ("confirmed", "rejected")):
+        parser.error("resolve needs --item and --verdict confirmed or rejected")
+    if args.command == "review" and not (args.item and args.verdict in ("pass", "fail")):
+        parser.error("review needs --issue and --verdict pass or fail")
     try:
+        if args.command == "review":
+            return review(args)
         if args.command == "resolve":
-            return resolve(args)
+            with one_at_a_time():
+                return resolve(args)
         out, cfg, where, entries = survey(write=True)
         if args.command == "take":
             take(out, cfg, where, entries, args.run_type, args.all)

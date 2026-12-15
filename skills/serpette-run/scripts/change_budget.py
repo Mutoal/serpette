@@ -96,6 +96,8 @@ def main():
     STATE_DIR.mkdir(exist_ok=True)
     # When this run began: log_cost.py harness counts the harness's calls from here.
     (STATE_DIR / "run_started").write_text(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z") + "\n")
+    # A run that was cut short never recorded itself: what it took must not count against this run's slots.
+    (STATE_DIR / "taken.json").unlink(missing_ok=True)
     last_commit = state.get("last_run_commit")
     last_full = state.get("last_full_run_date")
     # The last run only reported and this one may change code: do it now, in full. Waiting for the

@@ -23,4 +23,4 @@ An issue labelled `serpette:fast-lane` lists items to delete. Delete exactly tho
 
 ## Output
 
-A pull request linking the issue, with the Mikado steps as commits. Label the issue `serpette:in-progress`. Never merge it yourself.
+A pull request linking the issue, with the Mikado steps as commits. Label the issue `serpette:in-progress`. Never merge it yourself. How to open one on this run's platform is in `../serpette-run/references/platforms/`. On `platform: local` there is no remote and nothing to push: the branch is the pull request, so commit on it, write its description to `.serpette/pulls/<NNN>.md`, return to the base branch and call no `gh`.

@@ -26,6 +26,9 @@ started (.serpette/run_started, written by change_budget.py) and records one lin
 When that line is there, it is the run's cost, and the per-phase figures only show where the
 tokens went. On a host whose records it cannot find it writes nothing and says so.
 
+A run is its id and the time it started: every record carries both, so a report and the full run
+that follows it on the same day are two runs with two costs, and neither replaces the other.
+
 `check` compares the log with the phases the run plan printed (the output of run_plan.py saved
 to a file) and exits 1 naming each phase with no record. A phase that had nothing to do is
 recorded with --skipped and a reason, so a gap in the log always means a call nobody logged.
@@ -69,6 +72,17 @@ def price(record):
     return (record.get("tokens") or 0) * rate["input"] / 1e6, "estimate"
 
 
+def started():
+    """When the run in progress began, as change_budget.py wrote it, or ""."""
+    return STARTED.read_text().strip() if STARTED.exists() else ""
+
+
+def run_key(record):
+    """What tells one run from another. The run id is usually the date, and two runs can share a day
+    (a report, then a full run once changes are turned on): the start time keeps their costs apart."""
+    return f"{record['run']} {record['started']}" if record.get("started") else record["run"]
+
+
 def add(args):
     if not args.skipped and args.tokens is None and (args.input_tokens is None or args.output_tokens is None):
         sys.exit("log_cost.py add: give --tokens, or --input-tokens and --output-tokens, or --skipped with a reason")
@@ -78,6 +92,7 @@ def add(args):
         "time": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "run": args.run, "phase": args.phase, "model": args.model,
         "tokens": 0 if args.skipped else tokens, "seconds": args.seconds, "usd": args.usd,
+        **({"started": started()} if started() else {}),
     }
     if args.input_tokens is not None and args.output_tokens is not None:
         record.update(input_tokens=args.input_tokens, output_tokens=args.output_tokens)
@@ -146,7 +161,7 @@ def measured(since):
 
 
 def harness(args):
-    since = args.since or (STARTED.read_text().strip() if STARTED.exists() else "")
+    since = args.since or started()
     if not since:
         print(json.dumps({"measured": False, "why": f"no start time: {STARTED} is written by change_budget.py at the start of a run"}))
         return
@@ -156,20 +171,21 @@ def harness(args):
                                                     "the cost stays an estimate from the sub-agents' token totals"}))
         return
     record = {"time": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "run": args.run, "phase": HARNESS,
-              "model": "", "seconds": 0, "since": since, **found}
-    others = [r for r in rows_of(None) if not (r["run"] == args.run and r["phase"] == HARNESS)]  # measured again: one line a run
+              "model": "", "seconds": 0, "since": since, **({"started": started()} if started() else {}), **found}
+    others = [r for r in rows_of(None) if not (run_key(r) == run_key(record) and r["phase"] == HARNESS)]  # measured again: one line a run
     LOG.parent.mkdir(exist_ok=True)
     LOG.write_text("".join(json.dumps(r) + "\n" for r in others + [record]))
     print(json.dumps({"measured": True, **found}, indent=2))
 
 
 def run_totals(rows):
-    """{run: usd (None when unknown), tokens, calls, unpriced_calls, source}: the harness's line when a run has one, else its phases."""
+    """{run: usd (None when unknown), tokens, calls, unpriced_calls, source}: the harness's line when a run has one, else its phases.
+    A run is its id and its start time, so two runs on one day are two entries."""
     runs = {}
     for r in rows:
         if r.get("skipped"):
             continue
-        run = runs.setdefault(r["run"], {"usd": 0.0, "tokens": 0, "calls": 0, "unpriced_calls": 0, "source": "estimate", "seen": None})
+        run = runs.setdefault(run_key(r), {"usd": 0.0, "tokens": 0, "calls": 0, "unpriced_calls": 0, "source": "estimate", "seen": None})
         if r["phase"] == HARNESS:
             run["seen"] = r
             continue
@@ -192,8 +208,14 @@ def run_totals(rows):
 
 
 def rows_of(run):
+    """The log's records, all of them or one run's. When the run in progress has records under that id,
+    they are the run: an earlier run with the same id, the same day, is another run."""
     rows = [json.loads(line) for line in LOG.read_text().splitlines() if line.strip()] if LOG.exists() else []
-    return [r for r in rows if not run or r["run"] == run]
+    if not run:
+        return rows
+    rows = [r for r in rows if r["run"] == run]
+    mine = [r for r in rows if started() and r.get("started") == started()]
+    return mine or rows
 
 
 def summary(args):

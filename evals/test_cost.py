@@ -111,6 +111,21 @@ def main():
                got["total"]["usd"] == want and len(got["measured"]) == 1 and got["total"]["phases_usd"] == 0.1
                and got["usd_is"].startswith("measured"), str(got))
         expect("the measured line is not a phase the plan lacks", run("check", "--run", "e", "--plan", "plan.json").returncode == 0)
+
+        # Two runs on one day share a run id: a report, then the full run once changes are turned on.
+        Path(".serpette/run_started").write_text("2026-12-01T11:00:00.000Z\n")
+        (project / "s2.jsonl").write_text(call("m3", "2026-12-01T11:05:00.000Z", "claude-sonnet-5-5", input_tokens=0, output_tokens=100000))
+        run("add", "--run", "f", "--phase", "plan", "--model", "sonnet", "--tokens", 1000)
+        later = round(100000 * s["output"] / 1e6, 4)
+        run("harness", "--run", "f")
+        sys.path.insert(0, str(LOG_COST.parent))
+        import log_cost
+        kept = sorted(t["usd"] for key, t in log_cost.run_totals(log_cost.rows_of(None)).items() if key.split()[0] == "f")
+        expect("two runs on the same day under one run id are two costs, and neither replaces the other",
+               kept == sorted([want, later]), f"{kept} want {[want, later]}")
+        got = summary("f")
+        expect("the summary of a run id is the run in progress, not the earlier one with the same id",
+               got["total"]["usd"] == later and len(got["measured"]) == 1 and list(got["by_phase"]) == ["plan"], str(got))
         os.environ["CLAUDE_CONFIG_DIR"] = str(Path(folder) / "nowhere")
         none = json.loads(run("harness", "--run", "g").stdout)
         expect("a host with no records it can read writes nothing and says the cost stays an estimate",
