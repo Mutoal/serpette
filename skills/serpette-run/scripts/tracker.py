@@ -121,6 +121,7 @@ class Local:
     def open_issue(self, title, body, labels=("serpette:hypothesis",)):
         number = max([int(i["id"]) for i in load("issues") if i.get("id", "").isdigit()], default=0) + 1
         slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-")
+        (STATE / "issues").mkdir(parents=True, exist_ok=True)
         (STATE / "issues" / f"{number:03d}-{slug}.md").write_text(
             f"---\nid: {number:03d}\ntitle: {title}\nlabels: [{', '.join(labels)}]\nstate: open\nparent:\n---\n\n"
             f"{body}\n\n## Comments\n")

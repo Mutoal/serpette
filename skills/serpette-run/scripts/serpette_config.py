@@ -21,8 +21,9 @@ RENAMED = {"solo": "repo"}
 # A run starts only when the file names these itself: nobody gets a run they did not choose.
 REQUIRED = ["profile", "platform"]
 # Said after setup and at the end of every run that only reports: the one step from a report to pull requests.
-OFFER = ("Runs report and change nothing while `action` is `report`. To get pull requests for what they confirm: "
-         "`settings.py set action full`, then run serpette again; findings already confirmed are picked up, not looked for twice.")
+OFFER = ("Runs report and change nothing while `action` is `report`. To get pull requests: `settings.py set action full`, "
+         "then run serpette again. That run is a full run whatever has changed since, and it starts with the findings "
+         "already confirmed.")
 SETUP_EXIT = 3
 DEFAULTS = {
     "profile": "repo",

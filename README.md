@@ -159,7 +159,7 @@ Setup is built for one person or a small team that owns the whole repository. It
 
 - **The whole repository** (`profile: repo`): everything is read, and a change can be proposed anywhere.
 - **Findings on GitHub** when the repository is hosted there, otherwise in files on your machine (`platform`).
-- **A report first** (`action: report`): the first runs list what they confirm and change nothing. When you have seen a report, `action: full` turns pull requests on, and the findings already confirmed are picked up, not looked for again.
+- **A report first** (`action: report`): the first runs list what they confirm and change nothing. When you have seen a report, `action: full` turns pull requests on: the next run is a full run whatever has changed since, and it starts with the findings already confirmed.
 
 Say so at setup if you want pull requests from the first run, or one of the other profiles:
 

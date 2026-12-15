@@ -80,7 +80,7 @@ def main():
     today = dt.date.today()
 
     if args.record:
-        state.update(last_run_date=today.isoformat(), last_run_type=args.record)
+        state.update(last_run_date=today.isoformat(), last_run_type=args.record, last_run_action=cfg["action"])
         state.setdefault("first_run_date", today.isoformat())  # the scoreboard's "Since"
         if args.record != "backlog":  # a backlog run scanned nothing, so the changes still carry over
             state["last_run_commit"] = head
@@ -95,8 +95,14 @@ def main():
 
     last_commit = state.get("last_run_commit")
     last_full = state.get("last_full_run_date")
+    # The last run only reported and this one may change code: do it now, in full. Waiting for the
+    # code to move would leave a person who has just turned changes on with a run that does nothing.
+    widened = state.get("last_run_action") == "report" and cfg["action"] != "report"
+    if widened:
+        print(f"action was report at the last run and is {cfg['action']} now: a full run", file=sys.stderr)
     full_due = (
         args.full
+        or widened
         or not last_commit
         or not last_full
         or (today - dt.date.fromisoformat(last_full)).days >= cfg["full_run_every_days"]
