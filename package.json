@@ -1,6 +1,6 @@
 {
   "name": "@mutoal/serpette",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Agent skills that prune a codebase: find and remove the bloat AI coding agents leave behind, in small verified steps, on a schedule.",
   "license": "MIT",
   "publishConfig": {
