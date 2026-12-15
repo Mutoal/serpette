@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Every candidate is investigated unless you set a number.** `max_deep_dives` is `all` by default on every run, not only on a report. With a cap of 3, which findings a run looked at depended on the ranking, and the others stayed unchecked. A number in the file still wins, and `max_open_pulls` still stops new work. The test repository is built without the line, so measured runs use the default. Three full runs on it cost $14.23 to $15.00 and took 48 to 54 minutes, against $4.76 and 17 minutes for the last run with a cap of 3; see `evals/RESULTS.md` for what they showed, including 13 to 15 branches opened in one run.
+
 ## 0.3.0
 
 ### Added

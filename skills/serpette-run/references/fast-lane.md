@@ -4,7 +4,7 @@
 
 ## Why a separate lane
 
-Investigation slots (`max_deep_dives`) go to the largest findings, and those usually need a person because fixing them changes a reported number. The simplest removals never got a slot in four test runs. They are also the safest work there is, if the class is drawn tightly: deleting something nothing refers to cannot produce a plausible wrong number. A wrong deletion fails loudly, at import or at start-up (fail-obvious).
+When `max_deep_dives` is a number, investigation slots go to the largest findings, and those usually need a person because fixing them changes a reported number. The simplest removals never got a slot in four test runs. They are also the safest work there is, if the class is drawn tightly: deleting something nothing refers to cannot produce a plausible wrong number. A wrong deletion fails loudly, at import or at start-up (fail-obvious).
 
 ## What is eligible
 

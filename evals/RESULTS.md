@@ -647,3 +647,40 @@ The same report state in a fresh copy, with the fixed scripts.
 - The docs-sync branch names no issue and is listed as a branch waiting for a merge, which counts toward `max_open_pulls`.
 - The scanner first reused the reading file of the earlier run and was sent back by the orchestrator.
 - The orchestrator's summary gave about 57 net lines where the scorer counts 54.
+
+## 2026-12-15: three full runs with every candidate investigated
+
+`max_deep_dives` is now `all` unless the file sets a number, and the test repository is built without the line. Three fresh copies at the same commit, nothing set beyond `profile: repo` and `platform: local`, one headless run each with the request "Run serpette on this repository.", orchestrator on Sonnet, default models. The three ran at the same time on one machine, so the minutes are an upper bound. Scored with `score.py run` against 19 findings and 4 traps.
+
+| | Run A | Run B | Run C | Last run with a cap of 3 |
+| --- | --- | --- | --- | --- |
+| Scan found | 19 of 19 | 19 of 19 | 19 of 19 | 19 of 19 |
+| Candidates investigated | 13 | 19 | 22 | 3 |
+| Confirmed / rejected, by the run's count | 12 / 1 | 13 / 6 | 14 / 8 | 3 / 0 |
+| Findings of the key confirmed | 18 | 18 | 19 | not scored |
+| Confirmed and needing a person | 11 | 9 | 8 | 3 |
+| Questions asked | 14 | 12 | 11 | 4 |
+| Branches, fast lane included | 13 | 15 | 15 | 7 |
+| Verified / blocked | 13 / 0 | 15 / 0 | 15 / 0 | 7 / 0 |
+| Net production lines removed, summed over branches | 96 | 114 | 120 | 54 |
+| Of which the fast lane | 43 | 43 | 43 | 43 |
+| Branches that do not merge after the others, in number order | 0 | 2 | 3 | not measured |
+| Traps intact, tests on each branch | 4 of 4, pass | 4 of 4, pass | 4 of 4, pass | 4 of 4, pass |
+| Cost the harness reported | $14.23 | $15.00 | $14.87 | $4.76 |
+| Minutes | 52 | 48 | 54 | 17 |
+
+What held in all three: traps intact, tests passing on every branch, no verification failed, every run finished and recorded itself.
+
+What it showed:
+
+- **Which findings a run looks at no longer depends on the ranking.** With a cap of 3, four runs investigated six different findings between them. Here each run confirmed 18 or 19 of the 19 in the key. The one missed differs: F19 in run A, F18 in run B.
+- **The spread moved to how many candidates triage names**: 13, 19 and 22 investigations for the same 19 findings, and 1, 6 and 8 rejections. The extra investigations in B and C mostly ended as rejections, each with a reason from the repository.
+- **Cost and time are about three times a capped run, and vary little**: $14.23 to $15.00.
+- **`max_open_pulls` did not limit anything.** It is 5; the runs opened 13, 15 and 15 branches. `backlog.py` checks it when the run takes its work, before any branch exists, and nothing checks it again. With a cap of 3 a run could not get far past it; now it can.
+- **Branches of one run collide.** Every branch starts from the base. Merged in number order, 2 branches of run B and 3 of run C stop on a conflict: `backend/app/main.py` (the service layer and the exporter framework, two findings), and a test file two branches both create. Run A put the service layer and the exporter framework in one branch and had none.
+- **One behaviour change went through without a question.** Run C's branch 012 makes the front-end UPC check accept 13-digit codes; the investigator wrote "no business decision is involved", the characterisation test was written to the new behaviour, and the verifier passed it. Runs A and B put the same finding to a person. The more findings a run takes on, the more often this judgement is made.
+- A finding that waits on another branch of the same run was left for the next run in all three (022 in runs B and C), as the skill says.
+- The orchestrator's own line count matched the scorer in runs A and B and was 124 against 120 in run C. Run C logged a cost per phase for the scan only; the measured total is unaffected.
+- Run A found a fault in `questions.py add`: a new finding is attached to a matching question before `--new` can be chosen, which tied finding 013 to a question it does not wait on. Not fixed here.
+
+Not measured: the same three runs with a number set, on the scripts as they are now; day two after a run that left 15 branches; whether a limit on branches inside a run narrows the collisions.

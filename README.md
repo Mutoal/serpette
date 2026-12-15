@@ -136,7 +136,8 @@ Anything that can be counted or compared is decided by a script and not by a mod
 
 Measured on the 1,200-line test repository only:
 
-- A full run: $4.76 to $5.33 and 22 to 26 minutes over three runs with the Claude Code plugin. About 60% of that was the most capable model, used for planning and verifying.
+- A full run that investigates every candidate, the default: $14.23 to $15.00 and 48 to 54 minutes over three runs with the Claude Code plugin, for 13 to 15 branches and 11 to 14 questions.
+- A full run with `max_deep_dives: 3`: $4.76 to $5.33 and 22 to 26 minutes over three runs. About 60% of that was the most capable model, used for planning and verifying.
 - One full run installed through the skills CLI: $7.42, against $4.85 for the plugin on the same day.
 - A scan alone, with the reading pass: $0.38.
 
@@ -146,7 +147,7 @@ What keeps a run from costing more than it should:
 
 - **Change budget.** Small changes carry over to the next day until they cross a threshold (200 lines by default). Below it, the run stops before any model call.
 - **Incremental runs.** Only code changed since the last run is read, checked against a cached index of the whole codebase so a new copy of old code is still caught. A full run happens first, on demand, and monthly by default.
-- **A cap on investigations.** A run that only reports investigates every candidate and says how many first. Once a run may change code, `max_deep_dives` (3 unless you set it) limits how many findings it takes on, and a script keeps that limit, not the agent's restraint.
+- **A cap on investigations, when you set one.** A run investigates every candidate and says how many first. Set `max_deep_dives` to a number and a run takes on no more than that; a script keeps that limit, not the agent's restraint. No new work starts while `max_open_pulls` (5) pull requests wait for a merge.
 - **A cost log with prices.** Each phase's tokens are priced from a dated table in `skills/serpette-run/references/prices.json`. A model the table does not know is reported as "price unknown", never as $0.
 
 ## Configure

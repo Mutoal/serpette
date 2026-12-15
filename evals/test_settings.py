@@ -53,7 +53,7 @@ class SettingsTest(unittest.TestCase):
                     "models.all", "models.plan", "models.fast-lane-verify"):
             self.assertIn(key, keys)
         dives = self.shown("max_deep_dives")
-        self.assertEqual((dives["value"], dives["default"], dives["set_in_file"]), (3, 3, False))
+        self.assertEqual((dives["value"], dives["default"], dives["set_in_file"]), ("all", "all", False))
         self.assertIn("all", dives["allowed"])
         self.assertTrue(all(s["what"] and s["allowed"] for s in out["settings"]))
         self.assertFalse((self.repo / CONFIG).exists(), "showing writes nothing")
@@ -67,7 +67,8 @@ class SettingsTest(unittest.TestCase):
 
     def test_set_creates_the_file_and_the_scripts_read_the_value(self):
         out = self.set("max_deep_dives", "5")
-        self.assertEqual((out["was"], out["now"]), (3, 5))
+        self.assertEqual((out["was"], out["now"]), ("all", 5))
+        self.assertIn("max_open_pulls", out["caution"])
         self.assertEqual((self.repo / CONFIG).read_text(), "max_deep_dives: 5\n")
         self.assertEqual(self.plan()["max_deep_dives"], 5)
         self.assertTrue(self.shown("max_deep_dives")["set_in_file"])
@@ -87,8 +88,8 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual((self.models()["plan"], self.models()["verify"]), ("fable", "fable"))
 
     def test_all_investigations(self):
-        out = self.set("max_deep_dives", "all")
-        self.assertIn("max_open_pulls", out["caution"])
+        self.set("max_deep_dives", "3")
+        self.assertNotIn("caution", self.set("max_deep_dives", "all"), "the default needs no warning")
         self.assertEqual(self.plan()["max_deep_dives"], "all")
         # triage must then decide every candidate, not stop at three
         ranking = [{"rank": n, "name": f"candidate {n}"} for n in range(1, 6)]
@@ -120,10 +121,10 @@ class SettingsTest(unittest.TestCase):
 
     def test_reset_goes_back_to_the_default(self):
         self.set("models.all", "opus")
-        self.set("max_deep_dives", "all")
+        self.set("max_deep_dives", "3")
         self.run_script("settings.py", "reset", "models.all")
         out = self.run_script("settings.py", "reset", "max_deep_dives")
-        self.assertEqual((out["was"], out["now"]), ("all", 3))
+        self.assertEqual((out["was"], out["now"]), (3, "all"))
         self.assertEqual(self.models()["scan"], "sonnet")
         self.assertNotIn("max_deep_dives", (self.repo / CONFIG).read_text())
         self.assertIn("already", self.run_script("settings.py", "reset", "max_deep_dives")["note"])
