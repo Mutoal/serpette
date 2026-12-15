@@ -1,6 +1,6 @@
 ---
 name: serpette-settings
-description: Sets serpette up on a repository before its first run, and shows and changes how it runs - who it is for (profile), where findings go, how many findings it investigates per run, which model each phase uses, the change threshold, the fast lane, where findings are tracked. Use when someone asks to see, change or reset a serpette setting, wants serpette to do more or less in a run, or wants a different model for it, or a serpette run stopped because the repository is not set up, even if they do not name the setting.
+description: "Sets serpette up on a repository before its first run, and shows or changes its settings: profile, where findings go, how many findings a run investigates, the model for each phase, the change threshold, the fast lane. Use when someone asks to see, change or reset a serpette setting, or a run stopped because the repository is not set up."
 ---
 
 # serpette-settings

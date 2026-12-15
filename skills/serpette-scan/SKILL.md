@@ -1,6 +1,6 @@
 ---
 name: serpette-scan
-description: Reads a codebase for knowledge that is defined in more than one place (units, metrics, calendar rules, validation, data shapes), thin layers and near copies, after the mechanical scan script has run. Use as the scan phase of a serpette run, or when someone wants to find business rules duplicated across front end, back end and data models.
+description: Reads a codebase for the same knowledge defined in more than one place (units, metrics, validation, data shapes), after the scan script has run. The scan phase of a serpette run.
 ---
 
 # serpette-scan

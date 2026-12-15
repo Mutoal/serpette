@@ -1,6 +1,6 @@
 ---
 name: serpette-investigator
-description: Confirms or rejects one serpette hypothesis. Use for the investigate phase, one hypothesis per agent.
+description: Confirms or rejects one serpette candidate. Use for the investigate phase, one candidate per agent.
 tools: Read, Grep, Glob, Bash
 skills: serpette:serpette-investigate
 ---

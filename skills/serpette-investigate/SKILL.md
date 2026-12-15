@@ -1,6 +1,6 @@
 ---
 name: serpette-investigate
-description: Deep-dives one bloat hypothesis to confirm or reject it before anything is changed, checking why the code exists. Use in a serpette run after triage, or whenever someone wants to know whether apparently duplicated or dead code is safe to remove.
+description: Confirms or rejects one serpette candidate before anything changes, checking why the code exists. The investigate phase of a serpette run.
 ---
 
 # serpette-investigate

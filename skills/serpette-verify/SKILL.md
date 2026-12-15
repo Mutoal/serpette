@@ -1,6 +1,6 @@
 ---
 name: serpette-verify
-description: Independently checks a serpette pull request against its original goal and locked acceptance criteria, without seeing the implementer's reasoning. Use in a serpette run after execution, or to review any refactoring PR that claims to reduce code.
+description: Checks a serpette pull request against its locked goal and acceptance criteria, without the implementer's reasoning. The verify phase of a serpette run.
 ---
 
 # serpette-verify

@@ -100,6 +100,8 @@ What must not vary: traps intact, tests passing, no production lines added. What
 
 `python evals/test_branch_check.py` checks `scripts/branch_check.py` on a small repository: a class pasted into two test files fails and both places are named, a block that already exists elsewhere fails, a moved block passes, a test class below `unittest.main()` fails when the branch put it there, fewer tests fail unless the spec removes them, a plain removal passes, and a repository with no countable tests is reported as not checked.
 
+`python evals/trigger.py REPO` measures how often a request starts a serpette run. It is not a script check: it calls a model (about $2.20 for the default 20 requests, three times each, on sonnet). It loads a copy of this plugin into headless Claude Code, sends each request in `evals/trigger_set.json` and counts a call to a serpette skill within three turns. `--description` or `--description-file` tries another wording for `serpette-run` without editing the skill. Choose wording on the `tune` requests and look at `held` only to pick between finished candidates; compare the range over the runs, not the best run.
+
 `python evals/test_paths.py` fails when a skill names a script or reference path that is not inside a skill folder, since tools that install skills copy only those folders.
 
 `python evals/test_manifests.py` fails when the three manifests (`.claude-plugin/plugin.json`, `plugin.json`, `package.json`) give a different name, version, description or keyword list, when a manifest or marketplace file says "prune" or "bloat", or when `codex` or `cursor` is a keyword.

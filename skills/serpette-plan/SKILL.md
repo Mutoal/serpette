@@ -1,6 +1,6 @@
 ---
 name: serpette-plan
-description: Plans how to remove confirmed bloat safely as a graph of small reversible steps, with characterisation tests first. Use in a serpette run after a hypothesis is confirmed, or whenever someone needs a safe plan for a refactor or code removal.
+description: Plans the removal of one confirmed serpette finding as small reversible steps, characterisation tests first. The plan phase of a serpette run.
 ---
 
 # serpette-plan

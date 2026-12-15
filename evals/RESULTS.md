@@ -526,3 +526,25 @@ How each line is counted, and where it falls short:
 - "Since" is the first run recorded by this version, not the first run ever.
 
 Not measured: the scoreboard on a real GitHub repository. The GitHub side is checked against `stub_gh.py` only.
+
+## 2026-12-15: how often a request starts a run (#25)
+
+`python evals/trigger.py REPO` sends each of the 20 requests in `evals/trigger_set.json` to headless Claude Code three times, with the plugin loaded and nothing else, and counts the requests where the agent calls a serpette skill within three turns. Twelve requests are for choosing wording (`tune`), eight were held back (`held`); half of each should start a run. Model: sonnet. The range is the lowest and highest count over the three runs.
+
+| Description of `serpette-run` | tune, should trigger | range per run (of 6) | held, should trigger | range per run (of 4) | should not trigger (30 calls) |
+| --- | --- | --- | --- | --- | --- |
+| Before ("maintenance pass ... code bloat") | 12 of 18 | 4 to 4 | 4 of 12 | 1 to 2 | 0 |
+| Candidate A (the ticket's wording) | 15 of 18 | 5 to 5 | 6 of 12 | 2 to 2 | 0 |
+| Candidate B (A plus "deslop a codebase, remove AI slop") | 15 of 18 | 5 to 5 | 7 of 12 | 2 to 3 | 0 |
+| Candidate A, measured again | 15 of 18 | 5 to 5 | 6 of 12 | 2 to 2 | 0 |
+| After: candidate B with the other nine descriptions shortened | 15 of 18 | 5 to 5 | 6 of 12 | 2 to 2 | 0 |
+
+What this says:
+
+- The new wording starts a run more often on both sets and never on a request that should not. On the held-back set the rate went from 4 to 6 of 12.
+- A and B cannot be told apart: one request in twelve is the whole difference, and it did not repeat. B is the one shipped because "AI slop" and "deslop" raised no false trigger. No request in the set uses either word, so nothing here shows they help.
+- Half the held-back requests still start no run. "The same business logic is defined in three places here, make it one source of truth" and "our agents keep re-implementing helpers that already exist, find them all and consolidate" never did under any wording, and neither did "find where the front end and the API disagree about the same rule" in the tuning set: the agent does the work itself. A description alone has not fixed that.
+- The nine other descriptions went from 2,459 to 1,514 characters together. The rates before and after shortening them are the same.
+
+Limits: one model, three runs, twenty requests written by the people who wrote the description, and a plugin loaded alone. With other skills installed the rate can only be lower. The five measurements cost $11.22.
+

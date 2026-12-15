@@ -1,6 +1,6 @@
 ---
 name: serpette-execute
-description: Implements one specified bloat-removal issue in small reversible steps and opens a pull request. Use in a serpette run after specification, or when someone hands over a serpette issue to implement.
+description: Implements one specified serpette finding in small reversible steps and opens a pull request. The execute phase of a serpette run.
 ---
 
 # serpette-execute

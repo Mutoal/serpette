@@ -1,6 +1,6 @@
 ---
 name: serpette-triage
-description: Turns raw bloat signals into named, ranked refactoring hypotheses using a shared smell vocabulary. Use after serpette-scan in a serpette run, or when someone has scan output and wants to know what is worth fixing first.
+description: Names and ranks scan signals as candidates in the ledger, using a shared smell vocabulary; opens no issue. The triage phase of a serpette run.
 ---
 
 # serpette-triage

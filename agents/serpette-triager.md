@@ -1,6 +1,6 @@
 ---
 name: serpette-triager
-description: Turns serpette scan signals into ranked, named hypotheses. Use for the triage phase.
+description: Turns serpette scan signals into ranked, named candidates. Use for the triage phase.
 tools: Read, Grep, Glob, Bash
 skills: serpette:serpette-triage
 ---

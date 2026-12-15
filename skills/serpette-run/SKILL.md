@@ -1,6 +1,6 @@
 ---
 name: serpette-run
-description: Orchestrates a serpette maintenance pass that finds and removes code bloat (duplication, dead code, competing patterns, doc drift) left by AI agent coding. Use when asked to run serpette, do a daily or scheduled cleanup, reduce codebase size, cut technical debt, or check a repo for bloat, even if the skill is not named.
+description: "Runs a serpette cleanup pass on a repository: finds duplicate code, dead code and the same rule defined in several places in AI-generated code, and fixes them in small verified pull requests. Use when asked to clean up AI-generated or vibe-coded code, deslop a codebase, remove AI slop, remove duplicate or dead code, refactor duplicated logic to a single source of truth, reduce tech debt, or run serpette, even if the skill is not named."
 ---
 
 # serpette-run
