@@ -8,8 +8,8 @@
 
 Run from the root of the target repository. Without --full, results are limited to
 the files in .serpette/changed_files.txt. Outside tools (knip, vulture, jscpd) are
-run through npx and pipx without installing; one that cannot run becomes a `tooling`
-signal, so the reader knows which evidence is missing.
+run through npx and pipx (or uvx, when pipx cannot run vulture) without installing; one
+that cannot run becomes a `tooling` signal, so the reader knows which evidence is missing.
 """
 import argparse
 import hashlib
@@ -35,6 +35,7 @@ DEFINITION = re.compile(r"(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class
 SOURCE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".sql", ".go", ".rs", ".yml", ".yaml", ".json"}
 JS_SUFFIXES = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 TOOL_TIMEOUT = 300
+VULTURE_RUNNERS = (["pipx", "run", "vulture"], ["uvx", "vulture"])  # tried in this order
 
 
 def run(command, cwd=".", timeout=TOOL_TIMEOUT):
@@ -81,13 +82,24 @@ def own_scripts(focus):
     return out
 
 
+def tool_json(text):
+    """What a tool printed as JSON, when a config file it loaded printed lines of its own first."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        report = [line for line in text.splitlines() if line.startswith("{")]
+        if not report:
+            raise
+        return json.loads(report[-1])
+
+
 def knip(files):
     out = []
     for manifest in [f for f in files if f.name == "package.json"]:
         result = run(["npx", "--yes", "knip", "--reporter", "json", "--no-progress"], cwd=manifest.parent)
         try:
-            issues = json.loads(result.stdout)["issues"]
-        except (AttributeError, ValueError, KeyError):
+            issues = tool_json(result.stdout)["issues"]
+        except (AttributeError, ValueError, KeyError, TypeError):
             out.append(signal("tooling", [manifest], "knip could not run; unused files and exports not checked", "knip"))
             continue
         for issue in issues:
@@ -106,8 +118,11 @@ def vulture(files):
     roots = sorted({f.parts[0] for f in files if f.suffix == ".py" and len(f.parts) > 1})
     if not roots:
         return []
-    result = run(["pipx", "run", "vulture", *roots, "--min-confidence", "60"])
-    if result is None or result.returncode not in (0, 3):
+    for runner in VULTURE_RUNNERS:  # a machine with uv often has no pipx
+        result = run([*runner, *roots, "--min-confidence", "60"])
+        if result is not None and result.returncode in (0, 3):
+            break
+    else:
         return [signal("tooling", roots, "vulture could not run; unused Python code not checked", "vulture")]
     out = []
     for line in result.stdout.splitlines():
